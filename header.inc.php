@@ -243,6 +243,9 @@ if(($PARAMETERS['mode']['user_bbcode'] == 'ON' && $PARAMETERS['settings']['user_
 
             if (document.getElementById('notification-popup-container'))
                 CT.mount('NotificationPopup', 'notification-popup-container', {});
+
+            if (document.getElementById('news-modal-container'))
+                CT.mount('NewsModal', 'news-modal-container', {});
         });
         </script>
         <?php endif; ?>
@@ -252,6 +255,7 @@ if(($PARAMETERS['mode']['user_bbcode'] == 'ON' && $PARAMETERS['settings']['user_
 <div id="chatbot-widget-container"></div>
 <div id="skill-desc-modal-container"></div>
 <div id="notification-popup-container"></div>
+<div id="news-modal-container"></div>
 <?php endif; ?>
 <?php endif; // ct_is_guest_home ?>
 <?php

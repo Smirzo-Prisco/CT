@@ -68,6 +68,7 @@ import Documentazione       from './components/Documentazione'
 import ChatHelp             from './components/ChatHelp'
 import Calendario           from './components/Calendario'
 import CancellaAccount      from './components/CancellaAccount'
+import News                 from './components/News'
 
 // ---------------------------------------------------------------------------
 // REGISTRAZIONE ROUTES
@@ -160,6 +161,10 @@ const ROUTES = {
     },
     preferenze: {
         component: Preferenze,
+        css: [],
+    },
+    news: {
+        component: News,
         css: [],
     },
     mia_gilda: {

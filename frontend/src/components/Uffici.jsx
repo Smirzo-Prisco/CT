@@ -33,6 +33,7 @@ const SECTIONS = [
         key: 'servizi',
         label: 'Servizi',
         items: [
+            { label: 'News',             icon: 'fa-newspaper', url: 'main.php?page=news'                     },
             { label: 'Anagrafe',         icon: 'fa-id-card',  url: 'main.php?page=anagrafe'                   },
             { label: 'Elenco Staff',     icon: 'fa-users',    url: 'main.php?page=elenco_staff'               },
             { label: 'Patrocinio Volti', icon: 'fa-portrait', url: 'main.php?page=elenco_volti'               },

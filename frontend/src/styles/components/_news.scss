@@ -1,0 +1,83 @@
+// ============================================================
+// _news.scss — Pagina News (News.jsx), archivio consultabile da Uffici
+// Stessa identita' visiva (navy + oro) di _uffici.scss/_preferenze.scss.
+// ============================================================
+@use '../tokens' as *;
+
+$news-surface: #161b35;
+$news-border:  rgba(196, 148, 48, 0.2);
+$news-gold:    #c4922a;
+$news-text:    #e8e4da;
+$news-muted:   #7a8499;
+
+.news-page {
+    max-width: 620px;
+    margin: 16px auto;
+    padding: 20px 16px 24px;
+    background: $news-surface;
+    border: 1px solid $news-border;
+    border-radius: 10px;
+    color: $news-text;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+
+    &__title {
+        font-family: 'Cinzel', 'Georgia', serif;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: $news-gold;
+        text-align: center;
+        margin-bottom: 20px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid $news-border;
+    }
+
+    &__empty {
+        text-align: center;
+        color: $news-muted;
+        padding: 24px 0;
+    }
+
+    &__list {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    &__item {
+        padding-bottom: 16px;
+        border-bottom: 1px solid $news-border;
+
+        &:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        h2 {
+            margin: 0 0 4px;
+            font-size: 15px;
+            color: $news-text;
+        }
+    }
+
+    &__meta {
+        font-size: 11px;
+        color: $news-muted;
+        margin-bottom: 8px;
+    }
+
+    &__body {
+        font-size: 13px;
+        line-height: 1.6;
+        color: #cfd2db;
+        word-break: break-word;
+    }
+}
+
+@media (max-width: 480px) {
+    .news-page {
+        margin: 8px;
+        padding: 16px 12px 20px;
+    }
+}

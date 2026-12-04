@@ -98,6 +98,15 @@ switch ($op) {
                 $menu[] = ['key' => 'mestieri', 'label' => 'Mestieri e Gilde', 'icon' => 'fa-briefcase', 'voci' => $voci];
         }
 
+        // 2b. NEWS — annuncio breve mostrato a tutti i pg (modale news non lette
+        // + archivio in Uffici, vedi api_news.php). Stessa platea di permessi
+        // delle altre card di contenuto (admin/master/moderatore).
+        if ($perms['admin'] || $perms['master'] || $perms['moderatore']) {
+            $menu[] = ['key' => 'news', 'label' => 'News', 'icon' => 'fa-newspaper', 'voci' => [
+                ['label' => 'Pubblica news', 'url' => 'gestione.php?page=gestione_news'],
+            ]];
+        }
+
         // 3. STRUMENTI (solo admin)
         // Il ripristino di un account cancellato ora e' un'icona diretta nella
         // lista di Gestione pg -> Personaggi (filtro "Eliminati"), non piu' uno
