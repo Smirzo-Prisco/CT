@@ -98,22 +98,17 @@ switch ($op) {
                 $menu[] = ['key' => 'mestieri', 'label' => 'Mestieri e Gilde', 'icon' => 'fa-briefcase', 'voci' => $voci];
         }
 
-        // 2b. NEWS — annuncio breve mostrato a tutti i pg (modale news non lette
-        // + archivio in Uffici, vedi api_news.php). Stessa platea di permessi
-        // delle altre card di contenuto (admin/master/moderatore).
-        if ($perms['admin'] || $perms['master'] || $perms['moderatore']) {
-            $menu[] = ['key' => 'news', 'label' => 'News', 'icon' => 'fa-newspaper', 'voci' => [
-                ['label' => 'Pubblica news', 'url' => 'gestione.php?page=gestione_news'],
-            ]];
-        }
-
         // 3. STRUMENTI (solo admin)
         // Il ripristino di un account cancellato ora e' un'icona diretta nella
         // lista di Gestione pg -> Personaggi (filtro "Eliminati"), non piu' uno
         // strumento separato qui — vedi conversazione di progetto del 2026-07-31.
-        // Manutenzione spostata sotto la card Log (voce "Tutti i log").
+        // Manutenzione spostata sotto la card Log (voce "Tutti i log"). "News"
+        // in cima (vedi api_news.php): admin/master/moderatore possono comunque
+        // pubblicare (hasPermesso lato backend), ma qui compare solo per admin,
+        // come il resto della card.
         if ($perms['admin']) {
             $menu[] = ['key' => 'strumenti', 'label' => 'Strumenti', 'icon' => 'fa-wrench', 'voci' => [
+                ['label' => 'News',                  'url' => 'gestione.php?page=gestione_news'],
                 ['label' => 'Assegna ruoli apicali', 'url' => 'gestione.php?page=gestione_nomine'],
                 ['label' => 'Bacheche',              'url' => 'gestione.php?page=gestione_bacheche'],
                 ['label' => 'Luoghi',                'url' => 'gestione.php?page=gestione_luoghi'],
