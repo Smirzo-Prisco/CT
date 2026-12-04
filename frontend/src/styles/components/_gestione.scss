@@ -891,6 +891,51 @@ span[style*="position:relative"]:hover .tooltip-bottom {
     }
 }
 
+// Box form singolo (es. gestione_news: titolo + testo + pubblica), sopra
+// una eventuale .gp-list di riferimento. width:100%+box-sizing: border-box
+// sugli input, altrimenti su mobile il padding li farebbe sbordare dal box.
+.gp-form-box {
+    padding: $space-3;
+    margin-bottom: $space-3;
+    background: $gestione-surface;
+    border-radius: $radius-lg;
+
+    h2 {
+        margin: 0 0 $space-2;
+        font-size: $text-sm;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: $color-text-muted;
+    }
+
+    form {
+        display: flex;
+        flex-direction: column;
+        gap: $space-2;
+    }
+
+    label {
+        font-size: $text-sm;
+        color: $color-text-muted;
+    }
+
+    input,
+    textarea {
+        width: 100%;
+        box-sizing: border-box;
+        resize: vertical;
+    }
+
+    button[type='submit'] {
+        align-self: flex-start;
+    }
+
+    #newsFormMsg {
+        font-size: $text-sm;
+        color: $color-text-muted;
+    }
+}
+
 // Riga di pulsanti sotto una .gp-list (es. Seleziona tutto / Azzera in
 // gestione_azzeramento_skill), fuori dalla tabella.
 .gp-form-actions {

@@ -102,9 +102,13 @@ switch ($op) {
         // Il ripristino di un account cancellato ora e' un'icona diretta nella
         // lista di Gestione pg -> Personaggi (filtro "Eliminati"), non piu' uno
         // strumento separato qui — vedi conversazione di progetto del 2026-07-31.
-        // Manutenzione spostata sotto la card Log (voce "Tutti i log").
+        // Manutenzione spostata sotto la card Log (voce "Tutti i log"). "News"
+        // in cima (vedi api_news.php): admin/master/moderatore possono comunque
+        // pubblicare (hasPermesso lato backend), ma qui compare solo per admin,
+        // come il resto della card.
         if ($perms['admin']) {
             $menu[] = ['key' => 'strumenti', 'label' => 'Strumenti', 'icon' => 'fa-wrench', 'voci' => [
+                ['label' => 'News',                  'url' => 'gestione.php?page=gestione_news'],
                 ['label' => 'Assegna ruoli apicali', 'url' => 'gestione.php?page=gestione_nomine'],
                 ['label' => 'Bacheche',              'url' => 'gestione.php?page=gestione_bacheche'],
                 ['label' => 'Luoghi',                'url' => 'gestione.php?page=gestione_luoghi'],
