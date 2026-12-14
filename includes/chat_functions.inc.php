@@ -2269,6 +2269,14 @@ function checkTurnCanClose($id_role, $location) {
     if (!$stillOpen || gdrcd_query($stillOpen, 'num_rows') > 0) return;
 
     // Seconda condizione: nessun attacco deve essere rimasto senza risposta da un pg attivo (png esclusi)
+    // Bug corretto 2026-12-14: con un attacco multi-bersaglio (rf.target e' una
+    // stringa CSV tipo "Jenny,Elisewin"), la NOT EXISTS confrontava la risposta
+    // (r2.striker) con l'intera stringa CSV invece che con il singolo bersaglio
+    // (rsp.pg_name, gia' estratto dal JOIN via FIND_IN_SET) — nessun personaggio
+    // si chiama letteralmente "Jenny,Elisewin", quindi la condizione era sempre
+    // vera e il turno non si chiudeva mai per nessun attacco con 2+ bersagli,
+    // anche quando tutti avevano gia' risposto e cliccato "chiudi turno" (bug
+    // reale segnalato da Ji-ho, verificato sulla role 552 turno 3, 2026-12-13/14).
     $turn = getTurn($id_role);
     $pendingAttacks = gdrcd_query("
         SELECT 1
@@ -2285,7 +2293,7 @@ function checkTurnCanClose($id_role, $location) {
               SELECT 1 FROM role_fights r2
               WHERE r2.id_role = rf.id_role
                 AND r2.turn    = rf.turn
-                AND r2.striker = rf.target
+                AND r2.striker = rsp.pg_name
                 AND (
                   (r2.car IN ('dado_risposta', 'subisce') AND r2.target = rf.striker)
                   OR r2.car = 'difesa'
