@@ -113,11 +113,14 @@ if ($op === 'options') {
         $gilda_row = gdrcd_query("SELECT nome FROM gilda WHERE id_gilda = " . $razza_id . " LIMIT 1");
         if ($gilda_row) {
             $gilda_nome = $gilda_row['nome'];
+        } else {
+            $razza_id = 0; // id non valido: niente affiliazione, il dropdown non lo mostrerebbe comunque
         }
     }
 
-    // personaggio.id_razza fisso: il dropdown "razza" pesca in realtà dalla tabella
-    // gilda (vedi op=options) ed è solo informativo, non va scritto come vera razza
+    // personaggio.id_razza resta fisso: è una colonna quasi vestigiale, diversa
+    // dalla "razza" mostrata nell'UI (che è la gilda, affiliata sotto con
+    // gdrcd_affilia_razza_base) — vedi memoria project_gilda_razza_naming
     $id_razza_default = 11000;
 
     $pass = gdrcd_genera_pass();
@@ -133,6 +136,14 @@ if ($op === 'options') {
 
     if ($mestiere_id !== 0) {
         gdrcd_query("INSERT INTO clgpersonaggiomestiere (personaggio, id_ruolo) VALUES ('" . $nome . "', " . $mestiere_id . ")");
+    }
+
+    // Applica subito la razza scelta nel modulo (stessa logica self-service di
+    // api_gilda.php?op=joinGuild, vedi gdrcd_affilia_razza_base) — prima di questo
+    // fix la scelta restava solo informativa (vedi $gilda_nome sopra) e il
+    // personaggio nasceva "Senza razza" finché non la si riassegnava a mano.
+    if ($razza_id !== 0) {
+        gdrcd_affilia_razza_base($nome, $razza_id);
     }
 
     // Rilevamento doppi in fase di iscrizione: il personaggio appena creato non
