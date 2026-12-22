@@ -23,6 +23,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
+import InfoHint from './InfoHint'
 
 // ── Modifica Personaggio ──────────────────────────────────────────────────────
 
@@ -81,12 +82,12 @@ function ModificaPG() {
             {selectedPg && !loading && (
                 <>
                     <div className="gdr-form-group">
-                        <label className="gdr-label">Note del Fato</label>
+                        <label className="gdr-label">Note del Fato <InfoHint /></label>
                         <textarea className="gdr-textarea" rows={3} value={form.note_fato ?? ''}
                             onChange={e => setForm(f => ({ ...f, note_fato: e.target.value }))} />
                     </div>
                     <div className="gdr-form-group">
-                        <label className="gdr-label">Particolari</label>
+                        <label className="gdr-label">Particolari <InfoHint /></label>
                         <textarea className="gdr-textarea" rows={3} value={form.particolari ?? ''}
                             onChange={e => setForm(f => ({ ...f, particolari: e.target.value }))} />
                     </div>

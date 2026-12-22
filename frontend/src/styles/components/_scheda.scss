@@ -579,11 +579,36 @@ textarea.form_textarea { height: 50px; }
 }
 
 .help-animated:hover ~ .tooltip-animated,
-span[style*="position:relative"]:hover .tooltip-animated {
+span[style*="position:relative"]:hover .tooltip-animated,
+.tooltip-animated.is-open {
     opacity: 1;
     visibility: visible;
     transform: translateX(-50%) translateY(0);
     pointer-events: auto;
+}
+
+// Variante più larga per testi guida (InfoHint.jsx) — non tocca i tooltip
+// esistenti (legenda livello, soglie), che restano a 180px.
+.tooltip-animated--wide {
+    width: 240px;
+}
+
+// Sotto i 480px (stesso breakpoint usato più sotto in questo file) un
+// tooltip ancorato all'icona può uscire dai bordi dello schermo quando
+// l'icona è vicino al margine di una colonna stretta (es. le label delle
+// CollapsibleFormRow in SchedaModifica). Centrato sullo schermo invece che
+// sull'icona: sempre interamente visibile qualunque sia la sua posizione.
+@media screen and (max-width: 480px) {
+    .tooltip-animated.is-open {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        bottom: auto;
+        width: min(260px, calc(100vw - 32px));
+        transform: translate(-50%, -50%);
+
+        &::after { display: none; }
+    }
 }
 
 // ── Paginazione scheda punti ──────────────────────────────────
