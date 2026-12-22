@@ -24,6 +24,7 @@
 import { useState, useEffect, Fragment } from 'react'
 import SchedaMenu from './SchedaMenu'
 import SandboxedHtml from './SandboxedHtml'
+import InfoHint from './InfoHint'
 import styles from './SchedaAffetti.module.css'
 
 // ---------------------------------------------------------------------------
@@ -137,7 +138,7 @@ function AffettoForm({ pg, initial, onSaved, onCancel }) {
             </div>
 
             <div className={styles.formGroup}>
-                <label htmlFor="affetto-contenuto">Dettaglio</label>
+                <label htmlFor="affetto-contenuto">Dettaglio <InfoHint /></label>
                 <textarea
                     id="affetto-contenuto"
                     rows={10}

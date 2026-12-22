@@ -17,6 +17,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import SchedaMenu from './SchedaMenu'
+import InfoHint from './InfoHint'
 import styles from './SchedaModifica.module.css'
 
 // ---------------------------------------------------------------------------
@@ -51,14 +52,15 @@ function SectionHeader({ children }) {
  * l'utente la apre/richiude cliccando l'etichetta. Il valore non viene
  * mai toccato dal collasso, solo l'altezza visibile del textarea.
  */
-function CollapsibleFormRow({ label, expanded, onToggle, children }) {
+function CollapsibleFormRow({ label, info, expanded, onToggle, children }) {
     return (
         <tr>
-            <td className={`second_header ${styles.labelCellTop}`}>
+            <td className={`second_header ${styles.labelCellTop} ${styles.collapsibleLabelCell}`}>
                 <button type="button" className={styles.collapseToggle} onClick={onToggle}>
                     <span className={styles.collapseIcon}>{expanded ? '▾' : '▸'}</span>
                     {label}
                 </button>
+                {info}
             </td>
             <td>{children}</td>
         </tr>
@@ -214,22 +216,22 @@ export default function SchedaModifica() {
                                 {/* ── DESCRIZIONI ──────────────────────── */}
                                 <SectionHeader>Descrizioni</SectionHeader>
 
-                                <CollapsibleFormRow label="Background"
+                                <CollapsibleFormRow label="Background" info={<InfoHint />}
                                     expanded={!!expandedFields.principale} onToggle={() => toggleField('principale')}>
                                     <textarea className={`form_input ${styles.fullWidth} ${expandedFields.principale ? '' : styles.collapsedTextarea}`} rows={expandedFields.principale ? 15 : 3}
                                         value={form.principale ?? ''} onChange={upd('principale')} />
                                 </CollapsibleFormRow>
-                                <CollapsibleFormRow label="Storia"
+                                <CollapsibleFormRow label="Storia" info={<InfoHint />}
                                     expanded={!!expandedFields.storia} onToggle={() => toggleField('storia')}>
                                     <textarea className={`form_input ${styles.fullWidth} ${expandedFields.storia ? '' : styles.collapsedTextarea}`} rows={expandedFields.storia ? 15 : 3}
                                         value={form.storia ?? ''} onChange={upd('storia')} />
                                 </CollapsibleFormRow>
-                                <CollapsibleFormRow label="Dice di sé"
+                                <CollapsibleFormRow label="Dice di sé" info={<InfoHint />}
                                     expanded={!!expandedFields.descrizione} onToggle={() => toggleField('descrizione')}>
                                     <textarea className={`form_input ${styles.fullWidth} ${expandedFields.descrizione ? '' : styles.collapsedTextarea}`} rows={expandedFields.descrizione ? 15 : 3}
                                         value={form.descrizione ?? ''} onChange={upd('descrizione')} />
                                 </CollapsibleFormRow>
-                                <CollapsibleFormRow label="Off"
+                                <CollapsibleFormRow label="Off" info={<InfoHint />}
                                     expanded={!!expandedFields.off} onToggle={() => toggleField('off')}>
                                     <textarea className={`form_input ${styles.fullWidth} ${expandedFields.off ? '' : styles.collapsedTextarea}`} rows={expandedFields.off ? 15 : 3}
                                         value={form.off ?? ''} onChange={upd('off')} />
