@@ -1052,11 +1052,11 @@ switch ($op) {
                 'avatar'    => $row['avatar']    ?? '',
                 'titolo'    => $row['titolo']    ?? '',
                 'tipologia' => $row['tipologia'] ?? '',
-                // HTML interpretato (non escapato). gdrcd_html_filter() bloccherebbe
-                // anche <img>/<iframe> (HTML_FILTER_HIGH), mentre questo campo li ha
-                // sempre mostrati senza restrizioni nel PHP legacy (echo diretto) —
-                // gdrcd_html_filter_permissivo toglie solo script/on*/javascript:.
-                'contenuto' => gdrcd_html_filter_permissivo($row['contenuto'] ?? ''),
+                // HTML grezzo, non filtrato: stesso trattamento di storia/descrizione/off
+                // in 'profile' qui sotto, isolato lato client in iframe sandboxed
+                // (SandboxedHtml.jsx) invece che con un filtro blocklist lato server,
+                // piu' debole e aggirabile. Vedi conversazione di progetto 2026-12-22.
+                'contenuto' => $row['contenuto'] ?? '',
             ],
             'can_edit' => $is_own,
         ]);

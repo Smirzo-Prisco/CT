@@ -23,6 +23,7 @@
 
 import { useState, useEffect, Fragment } from 'react'
 import SchedaMenu from './SchedaMenu'
+import SandboxedHtml from './SandboxedHtml'
 import styles from './SchedaAffetti.module.css'
 
 // ---------------------------------------------------------------------------
@@ -221,11 +222,16 @@ function AffettoDetail({ pg, id, canEdit, onEdit, onDeleted }) {
                 </div>
             </div>
 
-            {/* contenuto arriva già passato da gdrcd_html_filter() lato server (HTML
-                legittimo interpretato, elementi pericolosi rimossi). white-space:
-                pre-line (vedi CSS) preserva anche gli a-capo digitati come testo
-                semplice, senza tag — la vecchia versione li collassava su una riga. */}
-            <div className={styles.detailContenuto} dangerouslySetInnerHTML={{ __html: data.contenuto }} />
+            {/* Isolato in iframe sandboxed, stesso meccanismo di sicurezza di
+                storia/dice di sé/off/particolari/note_fato — vedi SandboxedHtml:
+                la textarea permette HTML libero (img/iframe inclusi, come nel
+                PHP legacy), quindi non va mai renderizzato con
+                dangerouslySetInnerHTML nella pagina principale. I ritorni a capo
+                digitati come testo semplice diventano <br> prima di entrare nel
+                sandbox, che non applica il white-space:pre-line del vecchio CSS. */}
+            <div className={styles.detailContenuto}>
+                <SandboxedHtml html={data.contenuto.replace(/\n/g, '<br>')} />
+            </div>
 
             {canEdit && (
                 <div className={styles.formActions}>
