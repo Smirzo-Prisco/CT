@@ -399,19 +399,10 @@ if(isset($_GET['op']) && $_GET['op'] != '') {
                 break;
             }
 
-            $ruolo_base = gdrcd_query("SELECT id_ruolo FROM ruolo WHERE gilda = $id_gilda AND livello = 1 LIMIT 1");
-            if (!$ruolo_base) {
-                echo json_encode(['success' => false, 'message' => 'Ruolo base non trovato per questa razza']);
-                break;
-            }
-            $id_ruolo = (int)$ruolo_base['id_ruolo'];
-
-            gdrcd_query("DELETE FROM clgpersonaggioruolo WHERE personaggio = '$login_f'");
-            gdrcd_query("INSERT INTO clgpersonaggioruolo (personaggio, id_ruolo) VALUES ('$login_f', $id_ruolo)");
-            $ok = gdrcd_query("UPDATE personaggio SET id_gilda = $id_gilda, id_ruolo_gilda = $id_ruolo WHERE nome = '$login_f'");
+            $ok = gdrcd_affilia_razza_base($login_f, $id_gilda);
 
             if ($ok) echo json_encode(['success' => true, 'message' => 'Benvenuto nella tua nuova razza!']);
-            else echo json_encode(['success' => false, 'message' => 'Errore durante l\'affiliazione']);
+            else echo json_encode(['success' => false, 'message' => 'Ruolo base non trovato per questa razza']);
             break;
 
         case 'detail':  // Dettaglio razza: gerarchia (ruolo) + elenco membri affiliati

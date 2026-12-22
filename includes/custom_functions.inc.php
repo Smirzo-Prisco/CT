@@ -1454,5 +1454,27 @@ function generateQuestRiassunto(int $id_role): string {
     $result_data = json_decode($response, true);
     return trim($result_data['content'][0]['text'] ?? '');
 }
+
+/**
+ * Affilia un personaggio al ruolo base (livello=1) di una razza (tabella
+ * gilda, vedi [[project_gilda_razza_naming]]). Centralizza la logica già
+ * usata da api_gilda.php?op=joinGuild (scelta razza post-iscrizione, da
+ * ScegliRazza.jsx) così che l'iscrizione (api_iscrizione.php?op=register)
+ * possa applicare subito la razza scelta nel modulo invece di lasciare il
+ * personaggio "Senza razza" fino a un'affiliazione manuale successiva.
+ *
+ * @return bool false se la razza non ha un ruolo base configurato (gilda non valida)
+ */
+function gdrcd_affilia_razza_base(string $nome, int $id_gilda): bool {
+    $ruolo_base = gdrcd_query("SELECT id_ruolo FROM ruolo WHERE gilda = $id_gilda AND livello = 1 LIMIT 1");
+    if (!$ruolo_base) return false;
+    $id_ruolo = (int)$ruolo_base['id_ruolo'];
+
+    gdrcd_query("DELETE FROM clgpersonaggioruolo WHERE personaggio = '$nome'");
+    gdrcd_query("INSERT INTO clgpersonaggioruolo (personaggio, id_ruolo) VALUES ('$nome', $id_ruolo)");
+    gdrcd_query("UPDATE personaggio SET id_gilda = $id_gilda, id_ruolo_gilda = $id_ruolo WHERE nome = '$nome'");
+
+    return true;
+}
 /************* FINE FORUM / QUEST ******************************/
 ?>
