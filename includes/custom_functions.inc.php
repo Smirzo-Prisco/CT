@@ -1660,5 +1660,57 @@ function loginCharacterSession(string $nome): array {
 
     return ['success' => true, 'redirect' => $redirect];
 }
+
+/**
+ * Notifiche "da non perdere" per un personaggio non attualmente loggato:
+ * messaggi privati, chat off, giocate aperte — usato per mostrare un
+ * pallino sul pulsante "cambia personaggio" quando arriva qualcosa per un
+ * fratello dell'account diverso da quello attivo (vedi api_auth.php
+ * op=characters). Stesse query di getMessages/getChatOff/getOpenRoles in
+ * api_global.php, ma parametrizzate sul nome invece che su $_SESSION,
+ * perché il personaggio sibling non ha una sessione propria da leggere.
+ *
+ * Il forum NON è incluso: can_access_section() decide la visibilità delle
+ * sezioni leggendo $_SESSION (razza/gilda/mestiere/ruoli dell'utente
+ * loggato) e non ha un equivalente "per nome" — replicarla qui rischierebbe
+ * di dare risultati sbagliati invece di limitarsi a ometterla.
+ */
+function getPersonaggioHaNotifiche(string $nome): bool {
+    $n = gdrcd_filter('in', $nome);
+
+    $msgIndividuali = (int)gdrcd_query("
+        SELECT COUNT(*) AS cnt FROM conversazioni_individuali c
+        WHERE c.utente_nome = '$n' AND c.lettura = 0
+          AND EXISTS (
+              SELECT 1 FROM sms s
+              WHERE s.id_conversazione = c.id_conversazione
+                AND s.mittente_nome != s.destinatario_nome
+          )
+    ")['cnt'];
+    $msgGruppo = (int)gdrcd_query("
+        SELECT COUNT(*) AS cnt FROM partecipazione_gruppo pg
+        WHERE pg.utente_nome = '$n' AND pg.lettura = 0
+          AND EXISTS (
+              SELECT 1 FROM sms s
+              WHERE s.gruppo_id = pg.gruppo_id
+                AND s.is_globale = 0
+          )
+    ")['cnt'];
+    if ($msgIndividuali + $msgGruppo > 0) return true;
+
+    $hasChatOff = gdrcd_query("SELECT COUNT(*) AS presenza FROM chat_letta WHERE nome = '$n'")['presenza'] > 0;
+    if ($hasChatOff) return true;
+
+    $hasOpenRoles = (int)gdrcd_query("
+        SELECT COUNT(*) AS n
+        FROM role_session_players rsp
+        INNER JOIN role_sessions rs ON rsp.id_role = rs.id_role
+        WHERE rsp.pg_name = '$n'
+          AND rsp.end IS NULL
+          AND rs.end IS NULL
+    ")['n'] > 0;
+
+    return $hasOpenRoles;
+}
 /************* FINE ACCOUNT MULTI-PERSONAGGIO *********************/
 ?>

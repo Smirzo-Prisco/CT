@@ -1015,6 +1015,7 @@ a.ct-hud__char-badge {
 // Icona "cambia personaggio" accanto al badge razza — visibile solo quando
 // l'account ha piu' di un personaggio (vedi characters.length in Hud.jsx).
 .ct-hud__char-switch {
+    position: relative;
     flex-shrink: 0;
     align-self: center;
     width: 22px;
@@ -1036,6 +1037,25 @@ a.ct-hud__char-badge {
     i { display: block; }
 
     &:hover { background: rgba(218, 168, 50, .16); background: color-mix(in srgb, var(--gold) calc(.16 * 100%), transparent); }
+}
+
+// Pallino rosso: notifiche (messaggi/chat off/giocate aperte, vedi
+// getPersonaggioHaNotifiche in custom_functions.inc.php) in attesa su un
+// personaggio diverso da quello attivo. Sul pulsante tondo e' un badge
+// d'angolo (posizionamento assoluto, vedi sotto); nella lista del popover
+// resta un pallino inline di default, accanto al nome del personaggio.
+.ct-hud__char-switch-pip {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+    flex-shrink: 0;
+}
+.ct-hud__char-switch .ct-hud__char-switch-pip {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    border: 1.5px solid var(--ink);
 }
 
 .ct-hud__char-switch-list {

@@ -236,11 +236,19 @@ switch ($op) {
         }
 
         $elenco = getPersonaggiAccount($_SESSION['login'], true);
-        $characters = array_map(fn($p) => [
-            'nome'         => $p['nome'],
-            'url_img_chat' => $p['url_img_chat'],
-            'corrente'     => ($p['nome'] === $_SESSION['login']),
-        ], $elenco);
+        $characters = array_map(function($p) {
+            $corrente = ($p['nome'] === $_SESSION['login']);
+            return [
+                'nome'         => $p['nome'],
+                'url_img_chat' => $p['url_img_chat'],
+                'corrente'     => $corrente,
+                // Mai calcolata per il personaggio corrente: le sue notifiche
+                // sono gia' i 4 badge separati dell'HUD (messaggi/chatoff/
+                // forum/giocate), questo flag serve solo per segnalare un
+                // fratello diverso da quello attivo.
+                'hasNotification' => $corrente ? false : getPersonaggioHaNotifiche($p['nome']),
+            ];
+        }, $elenco);
 
         echo json_encode(['success' => true, 'characters' => $characters]);
         break;

@@ -243,12 +243,38 @@ export default function Hud({ isStaff }) {
     const [characters, setCharacters] = useState([])
     const [switching, setSwitching] = useState(false)
     const [switchError, setSwitchError] = useState(null)
-    useEffect(() => {
+
+    const fetchCharacters = useCallback(() => {
         fetch('/pages/api_auth.php?op=characters')
             .then(r => r.json())
             .then(d => { if (d.success) setCharacters(d.characters ?? []) })
             .catch(() => {})
     }, [])
+
+    // Stessi eventi di useHudBadges (dm:update/chatoff:update/role:update):
+    // "hasNotification" sui fratelli (vedi getPersonaggioHaNotifiche in
+    // custom_functions.inc.php) deriva dalle stesse tre fonti, quindi va
+    // ricalcolato sugli stessi segnali — altrimenti il pallino di "cambia
+    // personaggio" resterebbe fermo alla foto del primo caricamento finche'
+    // l'HUD non rimonta (mai, e' l'unico componente sempre montato).
+    useEffect(() => {
+        fetchCharacters()
+        const sock = window.ctSocket
+        if (sock) {
+            sock.on('dm:update', fetchCharacters)
+            sock.on('chatoff:update', fetchCharacters)
+            sock.on('role:update', fetchCharacters)
+        }
+        return () => {
+            if (sock) {
+                sock.off('dm:update', fetchCharacters)
+                sock.off('chatoff:update', fetchCharacters)
+                sock.off('role:update', fetchCharacters)
+            }
+        }
+    }, [fetchCharacters])
+
+    const hasSiblingNotification = characters.some(c => c.hasNotification)
 
     const handleSwitchCharacter = useCallback(async (targetNome) => {
         if (switching || targetNome === nome) { setOpenPopover(null); return }
@@ -554,6 +580,7 @@ export default function Hud({ isStaff }) {
                             <button type="button" className="ct-hud__icon" style={arcIcon(0, 87)}
                                 title="Cambia personaggio" onClick={togglePopover('characters')}>
                                 <i className="fa-solid fa-right-left" />
+                                {hasSiblingNotification && <b className="ct-hud__pip ct-hud__pip--dot" style={pipOffset(0, 87)} />}
                             </button>
                         )}
                         <a className="ct-hud__icon" style={arcIcon(...(isNarrow ? [-33, 80] : [0, 87]))} data-tour="hud-calendario"
@@ -590,6 +617,7 @@ export default function Hud({ isStaff }) {
                             <button type="button" className="ct-hud__char-switch" title="Cambia personaggio"
                                 onClick={togglePopover('characters')}>
                                 <i className="fa-solid fa-right-left" />
+                                {hasSiblingNotification && <b className="ct-hud__char-switch-pip" />}
                             </button>
                         )}
                     </div>
@@ -738,6 +766,7 @@ export default function Hud({ isStaff }) {
                                         : <i className="fa-solid fa-user" />
                                     }
                                     <span>{c.nome}</span>
+                                    {c.hasNotification && <b className="ct-hud__char-switch-pip" title="Notifiche in attesa" />}
                                     {c.corrente && <i className="fa-solid fa-check" />}
                                 </button>
                             </li>
