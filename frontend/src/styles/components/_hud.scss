@@ -1016,10 +1016,15 @@ a.ct-hud__char-badge {
 // l'account ha piu' di un personaggio (vedi characters.length in Hud.jsx).
 .ct-hud__char-switch {
     flex-shrink: 0;
+    align-self: center;
     width: 22px;
     height: 22px;
-    display: grid;
-    place-items: center;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
     background: transparent;
     border: 1px solid rgba(218, 168, 50, .4);
     border: 1px solid color-mix(in srgb, var(--gold) calc(.4 * 100%), transparent);
@@ -1027,6 +1032,8 @@ a.ct-hud__char-badge {
     color: var(--gold);
     font-size: 10px;
     cursor: pointer;
+
+    i { display: block; }
 
     &:hover { background: rgba(218, 168, 50, .16); background: color-mix(in srgb, var(--gold) calc(.16 * 100%), transparent); }
 }
@@ -1062,6 +1069,13 @@ a.ct-hud__char-badge {
         &.is-current { background: rgba(218, 168, 50, .12); background: color-mix(in srgb, var(--gold) calc(.12 * 100%), transparent); cursor: default; }
         &:disabled:not(.is-current) { opacity: .5; cursor: wait; }
     }
+}
+
+.ct-hud__char-switch-error {
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: #ff9a9a;
+    text-align: center;
 }
 
 .ct-hud__char-switch-add {

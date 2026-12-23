@@ -247,7 +247,7 @@ switch ($op) {
 
     // ── SWITCH — cambia il personaggio attivo nella sessione corrente ─────────
     case 'switch':
-        if (empty($_SESSION['login']) || empty($_SESSION['id_account'])) {
+        if (empty($_SESSION['login'])) {
             http_response_code(401);
             echo json_encode(['success' => false, 'message' => 'Non autenticato']);
             exit;
@@ -259,8 +259,13 @@ switch ($op) {
             exit;
         }
 
+        // Risolto sempre da DB, mai dalla sola sessione: $_SESSION['id_account']
+        // non esiste per chi ha fatto login prima di questa feature (sessione
+        // già aperta, mai ripopolata), e sarebbe altrimenti bloccato qui con un
+        // 401 silenzioso lato client.
+        $id_account_sessione = getAccountId($_SESSION['login']);
         $check = gdrcd_query("SELECT id_account FROM personaggio WHERE nome = '" . gdrcd_filter('in', $target) . "' LIMIT 1");
-        if (empty($check) || (int)$check['id_account'] !== (int)$_SESSION['id_account']) {
+        if ($id_account_sessione === null || empty($check) || (int)$check['id_account'] !== $id_account_sessione) {
             http_response_code(403);
             echo json_encode(['success' => false, 'message' => 'Personaggio non associato al tuo account']);
             exit;

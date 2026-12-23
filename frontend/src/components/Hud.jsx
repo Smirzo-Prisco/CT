@@ -242,6 +242,7 @@ export default function Hud({ isStaff }) {
     // uno solo, caso della stragrande maggioranza degli utenti.
     const [characters, setCharacters] = useState([])
     const [switching, setSwitching] = useState(false)
+    const [switchError, setSwitchError] = useState(null)
     useEffect(() => {
         fetch('/pages/api_auth.php?op=characters')
             .then(r => r.json())
@@ -252,6 +253,7 @@ export default function Hud({ isStaff }) {
     const handleSwitchCharacter = useCallback(async (targetNome) => {
         if (switching || targetNome === nome) { setOpenPopover(null); return }
         setSwitching(true)
+        setSwitchError(null)
         try {
             const res = await fetch('/pages/api_auth.php?op=switch', {
                 method: 'POST',
@@ -263,7 +265,13 @@ export default function Hud({ isStaff }) {
                 window.top.location.href = d.redirect || '/'
                 return
             }
-        } catch (err) { console.error('[Hud] Errore switch personaggio:', err) }
+            // Errore esplicito invece di non fare nulla — es. sessione aperta
+            // prima dell'introduzione dello switch, risolta ripetendo il login.
+            setSwitchError(d.message || 'Impossibile cambiare personaggio.')
+        } catch (err) {
+            console.error('[Hud] Errore switch personaggio:', err)
+            setSwitchError('Errore di connessione — riprova.')
+        }
         setSwitching(false)
     }, [switching, nome])
 
@@ -722,6 +730,7 @@ export default function Hud({ isStaff }) {
                             </li>
                         ))}
                     </ul>
+                    {switchError && <p className="ct-hud__char-switch-error">{switchError}</p>}
                     <a href="main.php?page=nuovo_personaggio" className="ct-hud__char-switch-add">
                         <i className="fa-solid fa-plus" /> Crea un nuovo personaggio
                     </a>
