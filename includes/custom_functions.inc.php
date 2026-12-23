@@ -1654,6 +1654,12 @@ function loginCharacterSession(string $nome): array {
     }
     notifySocketServer('presenti:update', 'global');
 
+    // Da qui in poi $nome e' di nuovo il personaggio attivo: le sue giocate
+    // aperte contano come "viste" (vedi getPersonaggioHaGiocataInAttesa),
+    // cosi' il pallino sullo switcher sparisce per lui finche' non arriva
+    // davvero qualcosa di nuovo dopo questo momento.
+    segnaGiocateVisteDaLogin($nomeFiltrato);
+
     $redirect = ($PARAMETERS['mode']['log_back_location'] == 'OFF')
         ? 'main.php?page=mappaclick&map_id=' . (int)$_SESSION['mappa']
         : 'main.php?dir=' . (int)$_SESSION['luogo'];
@@ -1663,17 +1669,20 @@ function loginCharacterSession(string $nome): array {
 
 /**
  * Notifiche "da non perdere" per un personaggio non attualmente loggato:
- * messaggi privati, chat off, giocate aperte — usato per mostrare un
- * pallino sul pulsante "cambia personaggio" quando arriva qualcosa per un
- * fratello dell'account diverso da quello attivo (vedi api_auth.php
- * op=characters). Stesse query di getMessages/getChatOff/getOpenRoles in
- * api_global.php, ma parametrizzate sul nome invece che su $_SESSION,
- * perché il personaggio sibling non ha una sessione propria da leggere.
+ * messaggi privati e giocate aperte in attesa di una risposta — usato per
+ * mostrare un pallino sul pulsante "cambia personaggio" quando arriva
+ * qualcosa per un fratello dell'account diverso da quello attivo (vedi
+ * api_auth.php op=characters). Query parametrizzate sul nome invece che su
+ * $_SESSION, perché il personaggio sibling non ha una sessione propria da
+ * leggere.
  *
- * Il forum NON è incluso: can_access_section() decide la visibilità delle
- * sezioni leggendo $_SESSION (razza/gilda/mestiere/ruoli dell'utente
- * loggato) e non ha un equivalente "per nome" — replicarla qui rischierebbe
- * di dare risultati sbagliati invece di limitarsi a ometterla.
+ * Esclusi volutamente:
+ * - chat off (richiesto dall'utente: troppo rumoroso, non "urgente" quanto
+ *   un turno di gioco in attesa);
+ * - il forum: can_access_section() decide la visibilità delle sezioni
+ *   leggendo $_SESSION (razza/gilda/mestiere/ruoli dell'utente loggato) e
+ *   non ha un equivalente "per nome" — replicarla qui rischierebbe di dare
+ *   risultati sbagliati invece di limitarsi a ometterla.
  */
 function getPersonaggioHaNotifiche(string $nome): bool {
     $n = gdrcd_filter('in', $nome);
@@ -1698,19 +1707,64 @@ function getPersonaggioHaNotifiche(string $nome): bool {
     ")['cnt'];
     if ($msgIndividuali + $msgGruppo > 0) return true;
 
-    $hasChatOff = gdrcd_query("SELECT COUNT(*) AS presenza FROM chat_letta WHERE nome = '$n'")['presenza'] > 0;
-    if ($hasChatOff) return true;
+    return getPersonaggioHaGiocataInAttesa($nome);
+}
 
-    $hasOpenRoles = (int)gdrcd_query("
+/**
+ * Vero se $nome ha gia' inviato la propria azione nel turno corrente di una
+ * giocata ancora aperta (role_session_players.sent = 1 — lo stesso flag che
+ * il gioco usa per bloccare "due azioni nello stesso turno", vedi
+ * api_chat.php op=new_chat_message) E qualcun altro ha risposto DOPO quella
+ * azione, cosa che $nome non ha ancora "visto" (vedi role_session_seen,
+ * aggiornata in loginCharacterSession() ad ogni login/switch verso $nome —
+ * tornare sul personaggio conta come averlo visto, anche senza aprire la
+ * chat). Tipi P/M/C: sono gli unici che fanno scattare checkTurnEnd() nel
+ * codice di invio (chat_functions.inc.php), cioe' i soli messaggi che il
+ * gioco stesso considera "un'azione di turno" — non 'A' (azioni "+", libere
+ * e non legate alla chiusura del turno), ne' System/sussurri.
+ */
+function getPersonaggioHaGiocataInAttesa(string $nome): bool {
+    $n = gdrcd_filter('in', $nome);
+
+    return (int)gdrcd_query("
         SELECT COUNT(*) AS n
         FROM role_session_players rsp
         INNER JOIN role_sessions rs ON rsp.id_role = rs.id_role
+        LEFT JOIN role_session_seen seen ON seen.id_role = rsp.id_role AND seen.pg_name = rsp.pg_name
         WHERE rsp.pg_name = '$n'
           AND rsp.end IS NULL
           AND rs.end IS NULL
+          AND rsp.sent = 1
+          AND EXISTS (
+              SELECT 1 FROM chat c
+              WHERE c.id_role = rsp.id_role
+                AND c.tipo IN ('P', 'M', 'C')
+                AND c.mittente != rsp.pg_name
+                AND c.ora > COALESCE((
+                    SELECT MAX(c2.ora) FROM chat c2
+                    WHERE c2.id_role = rsp.id_role AND c2.mittente = rsp.pg_name AND c2.tipo IN ('P', 'M', 'C')
+                ), rs.start)
+                AND c.ora > COALESCE(seen.last_seen_at, rs.start)
+          )
     ")['n'] > 0;
+}
 
-    return $hasOpenRoles;
+/**
+ * Segna come "viste" tutte le giocate attive di $nome al momento del login/
+ * switch verso di lui (vedi getPersonaggioHaGiocataInAttesa sopra) — un solo
+ * INSERT...SELECT invece di una riga per ogni giocata, utile perche' un
+ * personaggio puo' avere piu' giocate aperte in stanze diverse insieme.
+ */
+function segnaGiocateVisteDaLogin(string $nome): void {
+    $n = gdrcd_filter('in', $nome);
+    gdrcd_query("
+        INSERT INTO role_session_seen (id_role, pg_name, last_seen_at)
+        SELECT rsp.id_role, '$n', NOW()
+        FROM role_session_players rsp
+        INNER JOIN role_sessions rs ON rsp.id_role = rs.id_role
+        WHERE rsp.pg_name = '$n' AND rsp.end IS NULL AND rs.end IS NULL
+        ON DUPLICATE KEY UPDATE last_seen_at = NOW()
+    ");
 }
 /************* FINE ACCOUNT MULTI-PERSONAGGIO *********************/
 ?>

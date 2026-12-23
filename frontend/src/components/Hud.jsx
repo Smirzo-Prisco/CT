@@ -251,26 +251,28 @@ export default function Hud({ isStaff }) {
             .catch(() => {})
     }, [])
 
-    // Stessi eventi di useHudBadges (dm:update/chatoff:update/role:update):
-    // "hasNotification" sui fratelli (vedi getPersonaggioHaNotifiche in
-    // custom_functions.inc.php) deriva dalle stesse tre fonti, quindi va
-    // ricalcolato sugli stessi segnali — altrimenti il pallino di "cambia
-    // personaggio" resterebbe fermo alla foto del primo caricamento finche'
-    // l'HUD non rimonta (mai, e' l'unico componente sempre montato).
+    // 'dm:update' e 'role:update' (join/lascia/chiusura giocata) danno un
+    // aggiornamento immediato quando capitano, ma il caso principale —
+    // qualcuno invia un'azione (tipo P/M/C) nella giocata di un fratello —
+    // NON emette nessun socket globale: chatInsertMessage() notifica solo
+    // 'chat:update' sul canale della singola stanza, a cui l'HUD (sempre
+    // montato, nessuna stanza specifica) non e' mai iscritto. Un polling
+    // ogni 45s copre questo caso senza dover sottoscrivere ogni stanza di
+    // ogni giocata aperta dei fratelli, che cambierebbe ad ogni switch.
     useEffect(() => {
         fetchCharacters()
         const sock = window.ctSocket
         if (sock) {
             sock.on('dm:update', fetchCharacters)
-            sock.on('chatoff:update', fetchCharacters)
             sock.on('role:update', fetchCharacters)
         }
+        const interval = setInterval(fetchCharacters, 45_000)
         return () => {
             if (sock) {
                 sock.off('dm:update', fetchCharacters)
-                sock.off('chatoff:update', fetchCharacters)
                 sock.off('role:update', fetchCharacters)
             }
+            clearInterval(interval)
         }
     }, [fetchCharacters])
 
