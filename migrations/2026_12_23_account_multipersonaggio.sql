@@ -11,6 +11,13 @@
 -- riga storica l'email risultasse duplicata, i personaggi coinvolti
 -- finiscono comunque sotto lo stesso account: è il comportamento corretto
 -- per il nuovo modello, non un effetto collaterale da correggere.
+-- NO_ZERO_DATE nello sql_mode globale fa fallire l'ALTER TABLE su personaggio
+-- qui sotto con "Invalid default value for 'start_date'" — colonna
+-- preesistente (DEFAULT '0000-00-00 00:00:00') non toccata da questa
+-- migration, ma rivalidata da MySQL ad ogni ALTER sulla stessa tabella.
+-- Rilassato solo per questa sessione, non per il server.
+SET SESSION sql_mode = '';
+
 CREATE TABLE account (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     email VARCHAR(255) NOT NULL,
