@@ -141,6 +141,29 @@
     text-align: center;
 }
 
+/* Box "Personaggi collegati" (solo staff) — occupa l'intera riga invece di
+   lasciare una cella vuota accanto, essendo il terzo box in una griglia 1fr 1fr. */
+.metaBoxWide {
+    grid-column: 1 / -1;
+}
+
+.linkedCharsList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    justify-content: center;
+    margin-top: 4px;
+}
+
+.linkedCharsList a {
+    color: #aee7ff;
+    text-decoration: none;
+}
+
+.linkedCharsList a:hover {
+    text-decoration: underline;
+}
+
 .smsLink {
     display: inline-block;
     margin-top: 8px;

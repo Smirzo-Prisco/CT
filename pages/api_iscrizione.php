@@ -2,11 +2,13 @@
 /**
  * api_iscrizione.php — API pubblica per la pagina di iscrizione
  *
- * op=options  → razze e mestieri disponibili per i dropdown
- * op=termini  → testo dei termini e condizioni (disclaimer + regolamento)
- * op=register → crea il personaggio (sostituisce il vecchio iscrizione.php)
+ * op=options           → razze e mestieri disponibili per i dropdown
+ * op=termini           → testo dei termini e condizioni (disclaimer + regolamento)
+ * op=register          → crea il personaggio E il relativo account (sostituisce il vecchio iscrizione.php)
+ * op=register_character → aggiunge un personaggio all'account già loggato (form breve, vedi op=switch in api_auth.php)
  */
 
+session_start();
 require_once dirname(__DIR__) . '/includes/required.php';
 require_once dirname(__DIR__) . '/includes/custom_functions.inc.php';
 
@@ -132,7 +134,16 @@ if ($op === 'options') {
         $lastpasschange_value = ", NOW()";
     }
 
-    gdrcd_query("INSERT INTO personaggio (nome, cognome, pass, data_iscrizione, email, sesso, id_razza, id_mestiere, id_ruolo_mestiere, url_img, url_img_chat, car0, car1, car2, car3, car4, car5, car6, car7, car8, car9, shin, salute, salute_max, integrita, integrita_max, soldi, punto_razza, esperienza_mestiere, esperienza $lastpasschange_field) VALUES ('" . $nome . "', '" . $cognome . "', '" . gdrcd_encript($pass) . "', NOW(), '" . gdrcd_filter('in', $email) . "', '" . gdrcd_filter('in', $genere) . "', " . $id_razza_default . ", " . $lavoro . ", " . $id_ruolo_mestiere . ", 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_empty.png', 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_mini_empty.png', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '0', " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_money']) . ", '0.0', " . gdrcd_filter('num', $PARAMETERS['settings']['first_px_job']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_px']) . " $lastpasschange_value)");
+    $pass_hash = gdrcd_encript($pass);
+
+    gdrcd_query("INSERT INTO personaggio (nome, cognome, pass, data_iscrizione, email, sesso, id_razza, id_mestiere, id_ruolo_mestiere, url_img, url_img_chat, car0, car1, car2, car3, car4, car5, car6, car7, car8, car9, shin, salute, salute_max, integrita, integrita_max, soldi, punto_razza, esperienza_mestiere, esperienza $lastpasschange_field) VALUES ('" . $nome . "', '" . $cognome . "', '" . $pass_hash . "', NOW(), '" . gdrcd_filter('in', $email) . "', '" . gdrcd_filter('in', $genere) . "', " . $id_razza_default . ", " . $lavoro . ", " . $id_ruolo_mestiere . ", 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_empty.png', 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_mini_empty.png', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '0', " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_money']) . ", '0.0', " . gdrcd_filter('num', $PARAMETERS['settings']['first_px_job']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_px']) . " $lastpasschange_value)");
+
+    // Crea l'account (email+password) a cui questo personaggio è collegato —
+    // sarà la base per un eventuale secondo personaggio in futuro (vedi
+    // op=register_character più sotto, e la relativa migrazione SQL).
+    gdrcd_query("INSERT INTO account (email, pass, created_at) VALUES ('" . gdrcd_filter('in', $email) . "', '" . $pass_hash . "', NOW())");
+    $id_account = gdrcd_query("SELECT id FROM account WHERE email = '" . gdrcd_filter('in', $email) . "' LIMIT 1")['id'];
+    gdrcd_query("UPDATE personaggio SET id_account = " . (int)$id_account . " WHERE nome = '" . $nome . "'");
 
     if ($mestiere_id !== 0) {
         gdrcd_query("INSERT INTO clgpersonaggiomestiere (personaggio, id_ruolo) VALUES ('" . $nome . "', " . $mestiere_id . ")");
@@ -253,6 +264,120 @@ if ($op === 'options') {
         'gilda_nome'        => $gilda_nome,
         'mestiere_nome'     => $mestiere_nome,
         'emailconfirmation' => $emailconfirmation,
+    ]);
+
+} elseif ($op === 'register_character') {
+    // Aggiunge un personaggio all'account già loggato: form breve, email e
+    // password sono già quelle dell'account (vedi punto 3 della richiesta
+    // utente) — cambiano solo nome, razza e mestiere. Niente controllo doppi
+    // IP/dispositivo: qui è per definizione lo stesso account, i soli
+    // controlli richiesti sono il limite personaggi e il nome già in uso.
+
+    if (empty($_SESSION['login']) || empty($_SESSION['id_account'])) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Devi essere loggato per aggiungere un personaggio.']);
+        gdrcd_close_connection($handleDBConnection);
+        exit;
+    }
+
+    $id_account = (int)$_SESSION['id_account'];
+
+    $input = json_decode(file_get_contents('php://input'), true) ?? [];
+
+    $nome        = trim(gdrcd_capital_letter(gdrcd_filter('in', $input['nome'] ?? '')));
+    $cognome     = trim(gdrcd_filter('in', $input['cognome'] ?? ''));
+    $genere      = ($input['genere'] ?? 'm') === 'f' ? 'f' : 'm';
+    $razza_id    = (int)($input['razza'] ?? 0);
+    $mestiere_id = (int)($input['mestiere'] ?? 0);
+
+    if ($nome === '') {
+        echo json_encode(['success' => false, 'message' => 'Il nome del personaggio è obbligatorio.']);
+        gdrcd_close_connection($handleDBConnection);
+        exit;
+    }
+
+    // Limite personaggi per account: 2, nessun limite se l'account ha un
+    // ruolo admin (accountHaAdmin — vedi custom_functions.inc.php). I
+    // personaggi cancellati non contano, per non penalizzare chi ha
+    // eliminato un vecchio alt.
+    if (!accountHaAdmin($_SESSION['login'])) {
+        $conteggio = gdrcd_query("SELECT COUNT(*) AS n FROM personaggio WHERE id_account = $id_account AND permessi <> " . DELETED)['n'];
+        if ((int)$conteggio >= 2) {
+            echo json_encode(['success' => false, 'message' => 'Hai già raggiunto il numero massimo di personaggi per questo account.']);
+            gdrcd_close_connection($handleDBConnection);
+            exit;
+        }
+    }
+
+    $result = gdrcd_query("SELECT nome FROM personaggio WHERE nome='" . gdrcd_filter('in', $nome) . "' LIMIT 1", 'result');
+    if (gdrcd_query($result, 'num_rows') > 0) {
+        gdrcd_query($result, 'free');
+        echo json_encode(['success' => false, 'message' => $MESSAGE['register']['error']['name_taken']]);
+        gdrcd_close_connection($handleDBConnection);
+        exit;
+    }
+    gdrcd_query($result, 'free');
+
+    // Mestiere/razza: stessa risoluzione di op=register qui sopra.
+    if ($mestiere_id === 0) {
+        $mestiere_nome     = null;
+        $lavoro             = 0;
+        $id_ruolo_mestiere = 1;
+    } else {
+        $ruolo = gdrcd_query("SELECT rm.id_ruolo, rm.nome_ruolo FROM ruolo_mestiere rm JOIN mestiere m ON rm.mestiere = m.id_mestiere WHERE rm.id_ruolo = " . $mestiere_id . " AND rm.livello_mestiere = 3 AND m.tipo = 1 LIMIT 1");
+        if (!$ruolo) {
+            echo json_encode(['success' => false, 'message' => 'Mestiere non valido.']);
+            gdrcd_close_connection($handleDBConnection);
+            exit;
+        }
+        $mestiere_nome = $ruolo['nome_ruolo'];
+        $mappa_lavoro = [1 => 0, 38 => 1, 76 => 2, 64 => 3, 83 => 4, 90 => 6, 12 => 6];
+        $lavoro             = $mappa_lavoro[$mestiere_id] ?? 0;
+        $id_ruolo_mestiere = $mestiere_id;
+    }
+
+    $gilda_nome = null;
+    if ($razza_id !== 0) {
+        $gilda_row = gdrcd_query("SELECT nome FROM gilda WHERE id_gilda = " . $razza_id . " LIMIT 1");
+        if ($gilda_row) {
+            $gilda_nome = $gilda_row['nome'];
+        } else {
+            $razza_id = 0;
+        }
+    }
+
+    $id_razza_default = 11000;
+
+    // Email e password sono quelle dell'account, non nuove: copiate anche in
+    // personaggio.email/pass solo per coerenza con le altre query che
+    // leggono quei campi — il login passa esclusivamente da account.pass.
+    $acc = gdrcd_query("SELECT email, pass FROM account WHERE id = $id_account LIMIT 1");
+
+    gdrcd_query("INSERT INTO personaggio (nome, cognome, pass, data_iscrizione, email, id_account, sesso, id_razza, id_mestiere, id_ruolo_mestiere, url_img, url_img_chat, car0, car1, car2, car3, car4, car5, car6, car7, car8, car9, shin, salute, salute_max, integrita, integrita_max, soldi, punto_razza, esperienza_mestiere, esperienza) VALUES ('" . $nome . "', '" . $cognome . "', '" . $acc['pass'] . "', NOW(), '" . gdrcd_filter('in', $acc['email']) . "', $id_account, '" . gdrcd_filter('in', $genere) . "', " . $id_razza_default . ", " . $lavoro . ", " . $id_ruolo_mestiere . ", 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_empty.png', 'http://crystaltokyogdr.altervista.org/imgs/avatars/avatar_mini_empty.png', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '10.0', '0', '0', " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_hp']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['max_integrita']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_money']) . ", '0.0', " . gdrcd_filter('num', $PARAMETERS['settings']['first_px_job']) . ", " . gdrcd_filter('num', $PARAMETERS['settings']['first_px']) . ")");
+
+    if ($mestiere_id !== 0) {
+        gdrcd_query("INSERT INTO clgpersonaggiomestiere (personaggio, id_ruolo) VALUES ('" . $nome . "', " . $mestiere_id . ")");
+    }
+
+    if ($razza_id !== 0) {
+        gdrcd_affilia_razza_base($nome, $razza_id);
+    }
+
+    // DM di notifica staff — stesso formato di op=register, senza i
+    // controlli doppi (qui per definizione è lo stesso account).
+    $nome_link = '<a href="main.php?page=messages_center&to=' . urlencode($nome) . '">' . htmlspecialchars($nome, ENT_QUOTES, 'UTF-8') . '</a>';
+    $testo_dm  = gdrcd_filter('in', 'Nuovo personaggio (secondo pg sullo stesso account) iscritto il ' . date('d/m/Y') . ' alle ' . date('H:i') . ': ' . $nome_link);
+    $admin_list = gdrcd_query("SELECT nome FROM privilegi WHERE admin = 1", 'result');
+    while ($admin_row = gdrcd_query($admin_list, 'fetch')) {
+        send_sms('System', $admin_row['nome'], '', $testo_dm, 0);
+    }
+    gdrcd_query($admin_list, 'free');
+
+    echo json_encode([
+        'success'       => true,
+        'nome'          => $nome,
+        'gilda_nome'    => $gilda_nome,
+        'mestiere_nome' => $mestiere_nome,
     ]);
 
 } else {

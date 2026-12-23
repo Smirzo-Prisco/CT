@@ -3,6 +3,7 @@ session_start();
 header('Content-Type: application/json');
 
 require_once(__DIR__ . '/../includes/required.php');
+require_once(__DIR__ . '/../includes/custom_functions.inc.php');
 $handleDBConnection = gdrcd_connect();
 
 if (empty($_SESSION['login'])) {
@@ -213,6 +214,10 @@ switch ($op) {
         }
 
         gdrcd_query("UPDATE privilegi SET " . implode(', ', $updates) . " WHERE nome = '$pg'");
+        // Il ruolo è dell'account, non del singolo personaggio: propaga lo
+        // stesso set di privilegi agli altri personaggi collegati allo
+        // stesso account (vedi custom_functions.inc.php).
+        syncPrivilegiAccount($pg);
         echo json_encode(['success' => true, 'pg' => $pg]);
         break;
 

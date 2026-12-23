@@ -434,6 +434,24 @@ export default function Scheda() {
                                 ▪ INVIA SMS ▪
                             </a>
                         </div>
+
+                        {/* ── Personaggi collegati allo stesso account — solo staff ── */}
+                        {is_staff && profile.personaggi_collegati?.length > 0 && (
+                            <div className={`${styles.metaBox} ${styles.metaBoxWide}`}>
+                                Personaggi collegati allo stesso account:
+                                <div className={styles.linkedCharsList}>
+                                    {profile.personaggi_collegati.map(p => (
+                                        <a
+                                            key={p.nome}
+                                            href="#"
+                                            onClick={e => { e.preventDefault(); window.CT.navigate(`main.php?page=scheda&pg=${encodeURIComponent(p.nome)}`) }}
+                                        >
+                                            {p.nome}
+                                        </a>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                 </div>

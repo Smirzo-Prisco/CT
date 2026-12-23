@@ -45,6 +45,7 @@ const MIGRATED_PAGES = [
     'servizi_gilde', 'statuto_main', 'documentazione_main',
     'chat_help', 'agenda_center', 'user_cancella_pg',
     'gestione_esilio', 'gestione_personaggio', 'gst_personaggio_skill',
+    'nuovo_personaggio',
 ];
 
 // ── DB update per cambio mappa (navigazione PHP diretta) ──────────────────────

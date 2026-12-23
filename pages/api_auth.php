@@ -29,10 +29,16 @@ switch ($op) {
         break;
 
     // ── LOGIN ─────────────────────────────────────────────────────────────────
+    // Login per email+password (account), non più per nome personaggio: un
+    // account può avere più personaggi (vedi tabella account e
+    // personaggio.id_account). Niente scelta esplicita del personaggio in
+    // questa fase — si entra direttamente con quello usato più di recente,
+    // lo switch verso gli altri avviene dopo (op=switch), su richiesta
+    // esplicita dell'utente.
     case 'login':
-        $login1 = gdrcd_filter('get', $data['login']    ?? '');
+        $emailIn = gdrcd_filter('get', $data['login']    ?? '');
         // Filtro la password con 'get' (= addslashes) identico a login.php
-        $pass1  = gdrcd_filter('get', $data['password'] ?? '');
+        $pass1   = gdrcd_filter('get', $data['password'] ?? '');
 
         // Blacklist
         $bl = gdrcd_query("SELECT ip FROM blacklist WHERE ip = '" . $_SERVER['REMOTE_ADDR'] . "' AND granted = 0", 'result');
@@ -43,161 +49,67 @@ switch ($op) {
         }
         gdrcd_query($bl, 'free');
 
-        $login1 = ucwords(strtolower(trim($login1)));
+        $emailIn = trim(strtolower($emailIn));
 
-        $record = gdrcd_query("SELECT
-                personaggio.id_gilda, personaggio.ctnews_letto,
-                personaggio.pass, personaggio.nome, personaggio.cognome, personaggio.permessi,
-                personaggio.sesso, personaggio.ultima_mappa, personaggio.ultimo_luogo,
-                personaggio.id_razza, personaggio.id_mestiere, personaggio.id_ruolo_mestiere,
-                personaggio.ultimo_messaggio, personaggio.blocca_media,
-                personaggio.ora_entrata, personaggio.ora_uscita, personaggio.ultimo_refresh,
-                razza.sing_m, razza.sing_f, razza.icon AS url_img_razza,
-                privilegi.admin, privilegi.moderatore, privilegi.master,
-                privilegi.guida, privilegi.capomestiere, privilegi.capogilda, privilegi.grafico
-            FROM personaggio
-            LEFT JOIN razza     ON personaggio.id_razza = razza.id_razza
-            LEFT JOIN privilegi ON personaggio.nome = privilegi.nome
-            WHERE personaggio.nome = '" . gdrcd_filter('in', $login1) . "' LIMIT 1");
+        $account = gdrcd_query("SELECT id, pass FROM account WHERE email = '" . gdrcd_filter('in', $emailIn) . "' LIMIT 1");
 
-        if (empty($record) || !gdrcd_password_check($pass1, $record['pass'])) {
+        if (empty($account) || !gdrcd_password_check($pass1, $account['pass'])) {
             // Utente inesistente o password sbagliata per uno esistente: stesso
             // codice ERRORELOGIN dei due casi sopra, ma qui nome_interessato è
-            // il nome così come digitato (può anche non corrispondere a nessun
-            // personaggio reale) — troncato a 20 caratteri, limite della
-            // colonna. L'IP nella descrizione è l'unico modo per riconoscere
-            // pattern (stesso IP che prova nomi diversi, scanner automatici).
+            // l'email così come digitata (può anche non corrispondere a nessun
+            // account reale) — troncata a 20 caratteri, limite della colonna.
+            // L'IP nella descrizione è l'unico modo per riconoscere pattern
+            // (stesso IP che prova email diverse, scanner automatici).
             try {
-                $ip_tentativo = gdrcd_filter('in', $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
-                $nome_tentativo = gdrcd_filter('in', substr($login1 !== '' ? $login1 : '(vuoto)', 0, 20));
+                $ip_tentativo   = gdrcd_filter('in', $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+                $nome_tentativo = gdrcd_filter('in', substr($emailIn !== '' ? $emailIn : '(vuoto)', 0, 20));
                 gdrcd_query(
                     "INSERT INTO log (nome_interessato, autore, data_evento, codice_evento, descrizione_evento) VALUES ('$nome_tentativo', '$nome_tentativo', NOW(), " . ERRORELOGIN . ", 'Utente o password errati — IP $ip_tentativo')",
                     'query', true
                 );
             } catch (\Exception $e) { /* non critico */ }
 
-            echo json_encode(['success' => false, 'message' => 'Nome personaggio o password non riconosciuti.']);
+            echo json_encode(['success' => false, 'message' => 'Email o password non riconosciuti.']);
             exit;
         }
 
-        if (isPgCancellato($record['permessi'])) {
-            // La password era corretta (altrimenti si sarebbe già usciti sopra):
-            // non è un tentativo a caso, ma qualcuno che conosce le credenziali
-            // di un personaggio cancellato — utile per capire se sta tentando di
-            // rientrare con l'account che dovrebbe essere fuori gioco. Messaggio
-            // all'utente invariato, per non rivelare che l'account esiste ed è
-            // stato cancellato.
+        // Personaggio di default: quello usato più di recente tra quelli
+        // dell'account (i personaggi cancellati non vengono mai scelti).
+        $pgDefault = gdrcd_query("SELECT nome FROM personaggio WHERE id_account = " . (int)$account['id'] . " AND permessi <> " . DELETED . " ORDER BY ora_entrata DESC LIMIT 1");
+        if (empty($pgDefault)) {
+            echo json_encode(['success' => false, 'message' => 'Nessun personaggio collegato a questo account.']);
+            exit;
+        }
+
+        $esito = loginCharacterSession($pgDefault['nome']);
+        if (!$esito['success']) {
+            // isPgCancellato già escluso dalla query sopra: qui può arrivare solo
+            // il caso esilio, loggato dentro loginCharacterSession() stessa? No —
+            // loginCharacterSession non logga, lo facciamo qui per restare
+            // allineati al comportamento precedente (tracciare il tentativo).
             try {
                 gdrcd_query(
                     "INSERT INTO log (nome_interessato, autore, data_evento, codice_evento, descrizione_evento) VALUES ('" .
-                    gdrcd_filter('in', $login1) . "', '" . gdrcd_filter('in', $login1) . "', NOW(), " . ERRORELOGIN . ", 'Tentativo di accesso a personaggio cancellato')",
+                    gdrcd_filter('in', $pgDefault['nome']) . "', '" . gdrcd_filter('in', $pgDefault['nome']) . "', NOW(), " . ERRORELOGIN . ", 'Tentativo di accesso bloccato: " . gdrcd_filter('in', $esito['message']) . "')",
                     'query', true
                 );
             } catch (\Exception $e) { /* non critico */ }
 
-            echo json_encode(['success' => false, 'message' => 'Nome personaggio o password non riconosciuti.']);
+            echo json_encode(['success' => false, 'message' => $esito['message']]);
             exit;
         }
-
-        // Popola sessione
-        $_SESSION['magic']               = ($record['id_mestiere'] == 3 ? 1 : 0);
-        $_SESSION['custode']             = ($record['id_gilda'] == 4 ? 1 : 0);
-        $_SESSION['login']               = $record['nome'];
-        $_SESSION['cognome']             = $record['cognome'];
-        $_SESSION['permessi']            = $record['permessi'];
-        $_SESSION['sesso']               = $record['sesso'];
-        $_SESSION['admin']               = $record['admin'];
-        $_SESSION['capogilda']           = $record['capogilda'];
-        $_SESSION['capomestiere']        = $record['capomestiere'];
-        $_SESSION['master']              = $record['master'];
-        $_SESSION['moderatore']          = $record['moderatore'];
-        $_SESSION['guida']               = $record['guida'];
-        $_SESSION['grafico']             = $record['grafico'];
-        $_SESSION['ctnews_letto']        = $record['ctnews_letto'];
-        $_SESSION['user']                = 1;
-        $_SESSION['blocca_media']        = $record['blocca_media'];
-        try {
-            $snd = gdrcd_query("SELECT suono_dm, suono_chat, suono_scheda FROM personaggio WHERE nome = '" . gdrcd_filter('in', $record['nome']) . "' LIMIT 1", 'query', true);
-            $_SESSION['suono_dm']     = (int)($snd['suono_dm']     ?? 1);
-            $_SESSION['suono_chat']   = (int)($snd['suono_chat']   ?? 1);
-            $_SESSION['suono_scheda'] = (int)($snd['suono_scheda'] ?? 1);
-        } catch (\Exception $e) {
-            $_SESSION['suono_dm']     = 1;
-            $_SESSION['suono_chat']   = 1;
-            $_SESSION['suono_scheda'] = 1;
-        }
-        $_SESSION['ultima_uscita']       = $record['ora_uscita'];
-        $_SESSION['razza']               = ($record['sesso'] == 'f') ? $record['sing_f'] : $record['sing_m'];
-        $_SESSION['mestiere']            = $record['id_mestiere'];
-        $_SESSION['img_razza']           = $record['url_img_razza'];
-        $_SESSION['id_razza']            = $record['id_razza'];
-        $_SESSION['mappa']               = (empty($record['ultima_mappa'])) ? 1 : $record['ultima_mappa'];
-        $_SESSION['luogo']               = (empty($record['ultimo_luogo'])) ? -1 : $record['ultimo_luogo'];
-        $_SESSION['tag']                 = '';
-        $_SESSION['last_message']        = 0;
-        $_SESSION['last_istant_message'] = $record['ultimo_messaggio'];
-
-        // Gilda/ruolo
-        $res = gdrcd_query("SELECT ruolo.gilda, ruolo.immagine
-            FROM ruolo JOIN clgpersonaggioruolo ON clgpersonaggioruolo.id_ruolo = ruolo.id_ruolo
-            WHERE clgpersonaggioruolo.personaggio = '" . gdrcd_filter('in', $record['nome']) . "'", 'result');
-        while ($row = gdrcd_query($res, 'fetch')) {
-            $_SESSION['gilda']     .= ',*' . $row['gilda'] . '*';
-            $_SESSION['img_gilda'] .= $row['immagine'] . ',';
-        }
-        gdrcd_query($res, 'free');
-
-        // Controllo esilio — query diretta per evitare l'echo HTML di gdrcd_controllo_esilio
-        try {
-            $exilio = gdrcd_query("SELECT esilio FROM personaggio WHERE nome = '" . gdrcd_filter('in', $record['nome']) . "' LIMIT 1", 'query', true);
-            if (!empty($exilio['esilio']) && strtotime($exilio['esilio']) > time()) {
-                // Password corretta ma personaggio in esilio: tracciato per
-                // capire se un esiliato sta tentando di rientrare — a differenza
-                // del caso "cancellato" sopra, qui il messaggio all'utente è già
-                // esplicito sull'esilio, quindi loggarlo non rivela nulla di nuovo.
-                try {
-                    gdrcd_query(
-                        "INSERT INTO log (nome_interessato, autore, data_evento, codice_evento, descrizione_evento) VALUES ('" .
-                        gdrcd_filter('in', $record['nome']) . "', '" . gdrcd_filter('in', $record['nome']) . "', NOW(), " . ERRORELOGIN . ", 'Tentativo di accesso mentre il personaggio è in esilio')",
-                        'query', true
-                    );
-                } catch (\Exception $eLog) { /* non critico */ }
-
-                session_destroy();
-                echo json_encode(['success' => false, 'message' => 'Il tuo personaggio è attualmente in esilio.']);
-                exit;
-            }
-        } catch (\Exception $e) {
-            // Se il controllo fallisce, permetti il login
-        }
-
-        // Aggiorna presenza e notifica socket
-        $remote_addr    = $_SERVER['REMOTE_ADDR'];
-        $login_filtered = gdrcd_filter('in', $_SESSION['login']);
-        if ($PARAMETERS['mode']['log_back_location'] == 'OFF') {
-            $_SESSION['luogo'] = '-1';
-            gdrcd_query("UPDATE personaggio SET ora_entrata = NOW(), ultimo_luogo='-1', ultimo_refresh = NOW(), last_ip = '$remote_addr', is_invisible = 0 WHERE nome = '$login_filtered'");
-            notifySocketServer('users:update', 'loc:-1');
-        } else {
-            gdrcd_query("UPDATE personaggio SET ora_entrata = NOW(), ultimo_refresh = NOW(), last_ip = '$remote_addr', is_invisible = 0 WHERE nome = '$login_filtered'");
-            notifySocketServer('users:update', 'loc:' . (int)$_SESSION['luogo']);
-        }
-        notifySocketServer('presenti:update', 'global');
-
-        $redirect = ($PARAMETERS['mode']['log_back_location'] == 'OFF')
-            ? 'main.php?page=mappaclick&map_id=' . (int)$_SESSION['mappa']
-            : 'main.php?dir=' . (int)$_SESSION['luogo'];
 
         echo json_encode([
             'success'  => true,
             'login'    => $_SESSION['login'],
             'mappa'    => $_SESSION['mappa'],
             'luogo'    => $_SESSION['luogo'],
-            'redirect' => $redirect,
+            'redirect' => $esito['redirect'],
         ]);
 
         // ── Operazioni non critiche: eseguite DOPO aver inviato la risposta ──
         // Se una di queste fallisce, il login è già completato lato client.
+        $login_filtered = gdrcd_filter('in', $_SESSION['login']);
 
         // Stipendio automatico (se non già corrisposto oggi)
         try {
@@ -246,8 +158,23 @@ switch ($op) {
             // erano passati più personaggi diversi, ORDER BY/LIMIT non avevano alcun
             // effetto perché applicati dopo che l'aggregazione aveva già collassato il
             // risultato in un'unica riga.
-            $altroPerIp = gdrcd_query("SELECT Nome FROM log_entrate WHERE IP = '$IP' AND Nome != '$login_filtered' ORDER BY DataEvento DESC LIMIT 1", 'query', true);
-            $altroPerDispositivo = gdrcd_query("SELECT Nome FROM log_dispositivi WHERE device_id = '$deviceIdF' AND Nome != '$login_filtered' ORDER BY DataEvento DESC LIMIT 1", 'query', true);
+            //
+            // Esclude i personaggi dello stesso account (LEFT JOIN, non INNER: un
+            // personaggio nel frattempo cancellato non ha più riga in personaggio,
+            // e deve restare visibile qui come prima — vedi stesso ragionamento in
+            // api_iscrizione.php). Lo switch personaggio è ora il modo previsto per
+            // usare più personaggi dallo stesso account, non più un segnale di doppio.
+            $idAccountCorrente = (int)($_SESSION['id_account'] ?? 0);
+            $altroPerIp = gdrcd_query("SELECT le.Nome FROM log_entrate le
+                LEFT JOIN personaggio p ON p.nome = le.Nome
+                WHERE le.IP = '$IP' AND le.Nome != '$login_filtered'
+                AND (p.id_account IS NULL OR p.id_account != $idAccountCorrente)
+                ORDER BY le.DataEvento DESC LIMIT 1", 'query', true);
+            $altroPerDispositivo = gdrcd_query("SELECT ld.Nome FROM log_dispositivi ld
+                LEFT JOIN personaggio p ON p.nome = ld.Nome
+                WHERE ld.device_id = '$deviceIdF' AND ld.Nome != '$login_filtered'
+                AND (p.id_account IS NULL OR p.id_account != $idAccountCorrente)
+                ORDER BY ld.DataEvento DESC LIMIT 1", 'query', true);
 
             // Funzioni inline per evitare die() nei log_doppi
             $log_doppio_esiste = function(string $n1, string $n2, string $ip, string $metodo): int|false {
@@ -298,6 +225,68 @@ switch ($op) {
             }
         } catch (\Exception $e) { /* non critico */ }
 
+        break;
+
+    // ── CHARACTERS — elenco dei personaggi del proprio account (per lo switcher) ──
+    case 'characters':
+        if (empty($_SESSION['login'])) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'message' => 'Non autenticato']);
+            exit;
+        }
+
+        $elenco = getPersonaggiAccount($_SESSION['login'], true);
+        $characters = array_map(fn($p) => [
+            'nome'         => $p['nome'],
+            'url_img_chat' => $p['url_img_chat'],
+            'corrente'     => ($p['nome'] === $_SESSION['login']),
+        ], $elenco);
+
+        echo json_encode(['success' => true, 'characters' => $characters]);
+        break;
+
+    // ── SWITCH — cambia il personaggio attivo nella sessione corrente ─────────
+    case 'switch':
+        if (empty($_SESSION['login']) || empty($_SESSION['id_account'])) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'message' => 'Non autenticato']);
+            exit;
+        }
+
+        $target = gdrcd_capital_letter(gdrcd_filter('in', trim($data['nome'] ?? '')));
+        if ($target === '') {
+            echo json_encode(['success' => false, 'message' => 'Personaggio non specificato']);
+            exit;
+        }
+
+        $check = gdrcd_query("SELECT id_account FROM personaggio WHERE nome = '" . gdrcd_filter('in', $target) . "' LIMIT 1");
+        if (empty($check) || (int)$check['id_account'] !== (int)$_SESSION['id_account']) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Personaggio non associato al tuo account']);
+            exit;
+        }
+
+        // Chiude la presenza del personaggio che si sta lasciando — stessa
+        // operazione del logout, ma senza distruggere la sessione.
+        if ($target !== $_SESSION['login']) {
+            gdrcd_query("UPDATE personaggio SET ora_uscita = NOW() WHERE nome = '" . gdrcd_filter('in', $_SESSION['login']) . "'");
+            notifySocketServer('users:update', 'loc:' . (int)$_SESSION['luogo']);
+            notifySocketServer('presenti:update', 'global');
+        }
+
+        $esito = loginCharacterSession($target);
+        if (!$esito['success']) {
+            echo json_encode(['success' => false, 'message' => $esito['message']]);
+            exit;
+        }
+
+        echo json_encode([
+            'success'  => true,
+            'login'    => $_SESSION['login'],
+            'mappa'    => $_SESSION['mappa'],
+            'luogo'    => $_SESSION['luogo'],
+            'redirect' => $esito['redirect'],
+        ]);
         break;
 
     // ── LOGOUT ────────────────────────────────────────────────────────────────

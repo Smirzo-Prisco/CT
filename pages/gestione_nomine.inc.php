@@ -20,10 +20,15 @@ if(isset($_POST['op']) && gdrcd_filter('get', $_POST['op']) == 'new_privilege') 
     // controllo prima se il personaggio esiste già. Se esiste lo aggiorno, altrimenti lo inserisco
     if(gdrcd_query($exists, 'num_rows') > 0) gdrcd_query("UPDATE privilegi SET ".$_POST['privilegio']." = 1 WHERE nome = '".gdrcd_filter('in', $_POST['personaggio'])."'");
     else gdrcd_query("INSERT INTO privilegi (nome, ".$_POST['privilegio'].") VALUES ('".gdrcd_filter('in', $_POST['personaggio'])."', '1')");
-                
+
+    // Il ruolo è dell'account, non del singolo personaggio (vedi
+    // custom_functions.inc.php): propaga lo stesso privilegio agli altri
+    // personaggi collegati allo stesso account, se ce ne sono.
+    syncPrivilegiAccount(gdrcd_filter('in', $_POST['personaggio']));
+
     echo "<script type='text/javascript'>alert('Personaggio ".$_POST["personaggio"]." nominato ".$_POST['privilegio']."');</script>";
 }
-    
+
 /************   Modifica/elimina privilegi  */
 if(isset($_POST["edit_pg"]) && $_POST["edit_pg"] != '') {
     $pg_to_edit = $_POST["edit_pg"]; // Prendo il primo valore, che corrisponde sempre al nome del pg da modificare
@@ -31,6 +36,7 @@ if(isset($_POST["edit_pg"]) && $_POST["edit_pg"] != '') {
     // Se l'utente non ha più privilegi, lo elimino dalla tabella
     if(empty($_POST["privilegi"][$pg_to_edit])) {
         gdrcd_query("DELETE FROM privilegi where nome = '".$pg_to_edit."'");
+        syncPrivilegiAccount($pg_to_edit);
 
         echo "<script type='text/javascript'>alert('$pg_to_edit rimosso per mancanza di privilegi.');</script>";
     } else { // Altrimenti modifica i privilegi dell'utente
@@ -43,6 +49,7 @@ if(isset($_POST["edit_pg"]) && $_POST["edit_pg"] != '') {
         }
 
         gdrcd_query("UPDATE privilegi SET " . implode(", ", $ruolo) . " WHERE nome = '".gdrcd_filter('in', $pg_to_edit)."'");
+        syncPrivilegiAccount($pg_to_edit);
 
         echo "<script type='text/javascript'>alert('Privilegi modificati per $pg_to_edit');</script>";
     }

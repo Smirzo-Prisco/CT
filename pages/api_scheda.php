@@ -238,6 +238,16 @@ switch ($op) {
             $profile['url_media']  = gdrcd_filter('fullurl', $pg_data['url_media'] ?? '');
         }
 
+        // Personaggi collegati allo stesso account — visibile solo allo
+        // staff (vedi richiesta utente: serve a riconoscere chi gioca più
+        // personaggi, non è un'informazione pubblica).
+        if ($is_staff) {
+            $profile['personaggi_collegati'] = array_map(
+                fn($p) => ['nome' => $p['nome'], 'url_img_chat' => $p['url_img_chat']],
+                getPersonaggiAccount($pg)
+            );
+        }
+
         echo json_encode($profile);
         break;
 

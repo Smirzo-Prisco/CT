@@ -924,6 +924,10 @@ a.ct-hud__char-badge {
 // +50px rispetto al valore condiviso con --presence sopra: scoperto solo
 // qui per non spostare anche il popover presenze.
 .ct-hud__popover--chatoff { left: 190px; }
+// Unico popover ancorato a destra (gli altri due aprono dall'anello
+// sinistro): stesso right:140px del pannello personaggio (.ct-hud__ring--right
+// .ct-hud__panel sopra), cosi' emerge visivamente dallo stesso punto.
+.ct-hud__popover--characters { right: 140px; left: auto; }
 
 // OnlineUsers/ChattingOff perdono, fuori dai vecchi container con id
 // dedicato (#online-users-container ecc.), alcune regole CSS scopate su
@@ -1006,6 +1010,74 @@ a.ct-hud__char-badge {
 
     a { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); font-weight: 700; }
     a:hover { color: var(--gold); }
+}
+
+// Icona "cambia personaggio" accanto al badge razza — visibile solo quando
+// l'account ha piu' di un personaggio (vedi characters.length in Hud.jsx).
+.ct-hud__char-switch {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 1px solid rgba(218, 168, 50, .4);
+    border: 1px solid color-mix(in srgb, var(--gold) calc(.4 * 100%), transparent);
+    border-radius: 50%;
+    color: var(--gold);
+    font-size: 10px;
+    cursor: pointer;
+
+    &:hover { background: rgba(218, 168, 50, .16); background: color-mix(in srgb, var(--gold) calc(.16 * 100%), transparent); }
+}
+
+.ct-hud__char-switch-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    button {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, .04);
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 6px 10px;
+        color: var(--text);
+        font-size: 12px;
+        text-align: left;
+        cursor: pointer;
+
+        img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+        i.fa-user { width: 24px; text-align: center; color: var(--muted); }
+        span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fa-check { color: var(--gold); }
+
+        &:hover:not(:disabled) { border-color: rgba(218, 168, 50, .4); border-color: color-mix(in srgb, var(--gold) calc(.4 * 100%), transparent); }
+        &.is-current { background: rgba(218, 168, 50, .12); background: color-mix(in srgb, var(--gold) calc(.12 * 100%), transparent); cursor: default; }
+        &:disabled:not(.is-current) { opacity: .5; cursor: wait; }
+    }
+}
+
+.ct-hud__char-switch-add {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-decoration: none;
+    padding-top: 8px;
+    border-top: 1px solid rgba(218, 168, 50, .15);
+    border-top: 1px solid color-mix(in srgb, var(--gold) calc(.15 * 100%), transparent);
+
+    &:hover { color: var(--gold); }
 }
 
 // ── Modale descrizione luogo (click sul cerchio sinistro) ────────────────

@@ -85,7 +85,14 @@ switch ($op) {
             exit;
         }
 
-        gdrcd_query("UPDATE personaggio SET pass = '" . gdrcd_encript($newPass) . "', ultimo_cambiopass = NOW() WHERE nome = '" . gdrcd_filter('in', $_SESSION['login']) . "'");
+        $newHash = gdrcd_encript($newPass);
+        gdrcd_query("UPDATE personaggio SET pass = '$newHash', ultimo_cambiopass = NOW() WHERE nome = '" . gdrcd_filter('in', $_SESSION['login']) . "'");
+        // Il login passa da account.pass (vedi api_auth.php?op=login): va
+        // aggiornata anche qui, altrimenti la nuova password non funziona
+        // finché non si ripassa da un cambio password "di account".
+        if (!empty($_SESSION['id_account'])) {
+            gdrcd_query("UPDATE account SET pass = '$newHash' WHERE id = " . (int)$_SESSION['id_account']);
+        }
         gdrcd_query("INSERT INTO log (nome_interessato, autore, data_evento, codice_evento, descrizione_evento) VALUES ('" . gdrcd_filter('in', $_SESSION['login']) . "','" . gdrcd_filter('in', $_SESSION['login']) . "', NOW(), " . CHANGEDPASS . ", '" . $_SERVER['REMOTE_ADDR'] . "')");
 
         echo json_encode(['success' => true, 'message' => 'Password aggiornata correttamente']);
@@ -111,12 +118,19 @@ switch ($op) {
             exit;
         }
 
+        $forcedHash = gdrcd_encript($newPass);
         if ($perms >= SUPERUSER) {
-            $query = "UPDATE personaggio SET pass = '" . gdrcd_encript($newPass) . "', ultimo_cambiopass = NOW() WHERE nome = '$account'";
+            $query = "UPDATE personaggio SET pass = '$forcedHash', ultimo_cambiopass = NOW() WHERE nome = '$account'";
         } else {
-            $query = "UPDATE personaggio SET pass = '" . gdrcd_encript($newPass) . "', ultimo_cambiopass = NOW() WHERE nome = '$account' AND permessi < " . SUPERUSER;
+            $query = "UPDATE personaggio SET pass = '$forcedHash', ultimo_cambiopass = NOW() WHERE nome = '$account' AND permessi < " . SUPERUSER;
         }
         gdrcd_query($query);
+        // Stesso motivo di changePass sopra: il login verifica account.pass,
+        // non più personaggio.pass.
+        $idAccountForzato = getAccountId($account);
+        if ($idAccountForzato !== null) {
+            gdrcd_query("UPDATE account SET pass = '$forcedHash' WHERE id = $idAccountForzato");
+        }
         gdrcd_query("INSERT INTO log (nome_interessato, autore, data_evento, codice_evento, descrizione_evento) VALUES ('$account', '" . gdrcd_filter('in', $_SESSION['login']) . "', NOW(), " . CHANGEDPASS . ", '" . $_SERVER['REMOTE_ADDR'] . "')");
 
         echo json_encode(['success' => true, 'message' => 'Password aggiornata correttamente']);

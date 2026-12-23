@@ -58,6 +58,7 @@ import ElencoVolti          from './components/ElencoVolti'
 import Anagrafe             from './components/Anagrafe'
 import CambioPass           from './components/CambioPass'
 import ScegliMestiere       from './components/ScegliMestiere'
+import NuovoPersonaggio     from './components/NuovoPersonaggio'
 import ScegliRazza          from './components/ScegliRazza'
 import MercatoAbilita       from './components/MercatoAbilita'
 import IncrementoParametri  from './components/IncrementoParametri'
@@ -197,6 +198,10 @@ const ROUTES = {
     },
     scegli_mestiere: {
         component: ScegliMestiere,
+        css: [],
+    },
+    nuovo_personaggio: {
+        component: NuovoPersonaggio,
         css: [],
     },
     scegli_razza: {

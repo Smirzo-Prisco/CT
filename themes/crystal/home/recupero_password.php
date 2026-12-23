@@ -19,8 +19,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if($exists > 0) {
             $newPass = gdrcd_genera_pass();
+            $newHash = gdrcd_encript($newPass);
 
-            gdrcd_query("UPDATE personaggio SET pass = '" . gdrcd_encript($newPass) . "' WHERE email = '$email'");
+            gdrcd_query("UPDATE personaggio SET pass = '$newHash' WHERE email = '$email'");
+            // Il login verifica account.pass (vedi api_auth.php?op=login), non
+            // più personaggio.pass direttamente.
+            gdrcd_query("UPDATE account SET pass = '$newHash' WHERE email = '$email'");
 
             $subject = 'Crystal Tokyo - Recupero password';
             $message = "Ciao,<br>di seguito la nuova password che ti è stata assegnata:<br><br><b>".$newPass."</b>";

@@ -237,6 +237,36 @@ export default function Hud({ isStaff }) {
         return () => window.removeEventListener('ct:location-changed', fetchProfile)
     }, [fetchProfile])
 
+    // ── Personaggi dello stesso account (switch rapido, vedi api_auth.php
+    // ?op=characters/op=switch) — nascosto del tutto se l'account ne ha
+    // uno solo, caso della stragrande maggioranza degli utenti.
+    const [characters, setCharacters] = useState([])
+    const [switching, setSwitching] = useState(false)
+    useEffect(() => {
+        fetch('/pages/api_auth.php?op=characters')
+            .then(r => r.json())
+            .then(d => { if (d.success) setCharacters(d.characters ?? []) })
+            .catch(() => {})
+    }, [])
+
+    const handleSwitchCharacter = useCallback(async (targetNome) => {
+        if (switching || targetNome === nome) { setOpenPopover(null); return }
+        setSwitching(true)
+        try {
+            const res = await fetch('/pages/api_auth.php?op=switch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nome: targetNome }),
+            })
+            const d = await res.json()
+            if (d.success) {
+                window.top.location.href = d.redirect || '/'
+                return
+            }
+        } catch (err) { console.error('[Hud] Errore switch personaggio:', err) }
+        setSwitching(false)
+    }, [switching, nome])
+
     // ── Badge: messaggi privati, chat off, forum, giocate, eventi ───────────
     const {
         hasNewMessages, hasNewChatOff, hasNewForum, hasOpenRoles, hasEvents, clearChatOff,
@@ -497,6 +527,17 @@ export default function Hud({ isStaff }) {
                                 <i className="fa-solid fa-id-card" />
                             </a>
                         )}
+                        {/* "Cambia personaggio" solo su schermi stretti: su
+                            desktop/tablet lo stesso switcher vive nel pannello
+                            info (.ct-hud__panel--char, nascosto qui sotto i
+                            680px — vedi RESPONSIVE), quindi senza questa icona
+                            sarebbe irraggiungibile da mobile. */}
+                        {isNarrow && characters.length > 1 && (
+                            <button type="button" className="ct-hud__icon" style={arcIcon(0, 87)}
+                                title="Cambia personaggio" onClick={togglePopover('characters')}>
+                                <i className="fa-solid fa-right-left" />
+                            </button>
+                        )}
                         <a className="ct-hud__icon" style={arcIcon(...(isNarrow ? [-33, 80] : [0, 87]))} data-tour="hud-calendario"
                             href="main.php?page=agenda_center" title="Calendario" onClick={closeMobileMenus}>
                             <i key={eventsPulse} className="fa-solid fa-calendar-days ct-hud__icon-shake" />
@@ -527,6 +568,12 @@ export default function Hud({ isStaff }) {
                             ? <a className="ct-hud__char-badge" href={`main.php?page=scegli_razza&id_gilda=${stats.idGilda}`}>{stats.gilda}</a>
                             : <span className="ct-hud__char-badge">{stats.gilda || 'Senza razza'}</span>
                         }
+                        {characters.length > 1 && (
+                            <button type="button" className="ct-hud__char-switch" title="Cambia personaggio"
+                                onClick={togglePopover('characters')}>
+                                <i className="fa-solid fa-right-left" />
+                            </button>
+                        )}
                     </div>
                     <div className="ct-hud__vitals">
                         <span className="ct-hud__vital ct-hud__vital--hp" title="Salute">
@@ -651,6 +698,33 @@ export default function Hud({ isStaff }) {
             {openPopover === 'chatoff' && (
                 <div className="ct-hud__popover ct-hud__popover--chatoff" onClick={handlePopoverClick}>
                     <ChattingOff />
+                </div>
+            )}
+
+            {openPopover === 'characters' && (
+                <div className="ct-hud__popover ct-hud__popover--characters" onClick={handlePopoverClick}>
+                    <div className="ct-hud__popover-head">
+                        <span>Cambia personaggio</span>
+                    </div>
+                    <ul className="ct-hud__char-switch-list">
+                        {characters.map(c => (
+                            <li key={c.nome}>
+                                <button type="button" disabled={switching || c.corrente}
+                                    className={c.corrente ? 'is-current' : ''}
+                                    onClick={() => handleSwitchCharacter(c.nome)}>
+                                    {c.url_img_chat
+                                        ? <img src={c.url_img_chat} alt={c.nome} />
+                                        : <i className="fa-solid fa-user" />
+                                    }
+                                    <span>{c.nome}</span>
+                                    {c.corrente && <i className="fa-solid fa-check" />}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <a href="main.php?page=nuovo_personaggio" className="ct-hud__char-switch-add">
+                        <i className="fa-solid fa-plus" /> Crea un nuovo personaggio
+                    </a>
                 </div>
             )}
 

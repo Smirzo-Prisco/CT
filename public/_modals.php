@@ -27,11 +27,14 @@ function public_modals(): void {
 
         <h2 class="pub-modal-title">Accedi al Gioco</h2>
 
-        <!-- Form di login — gestito via fetch da public.js → api_auth.php?op=login -->
+        <!-- Form di login — gestito via fetch da public.js → api_auth.php?op=login.
+             Accesso per email+password (account): se l'account ha più di un
+             personaggio si entra con quello usato più di recente, lo switch
+             verso gli altri avviene dopo, dentro il gioco. -->
         <form class="pub-form" id="pubDoLogin">
             <div class="pub-form-group">
-                <label for="pubUsername">Nome personaggio</label>
-                <input type="text" id="pubUsername" name="login1" placeholder="Il tuo nome personaggio" required autocomplete="username">
+                <label for="pubUsername">Email</label>
+                <input type="email" id="pubUsername" name="login1" placeholder="La tua email" required autocomplete="email">
             </div>
             <div class="pub-form-group">
                 <label for="pubPassword">Password</label>

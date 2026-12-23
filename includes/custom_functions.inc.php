@@ -1477,4 +1477,188 @@ function gdrcd_affilia_razza_base(string $nome, int $id_gilda): bool {
     return true;
 }
 /************* FINE FORUM / QUEST ******************************/
+
+/************* ACCOUNT MULTI-PERSONAGGIO *************************/
+// Introduce un livello "account" (email+password, tabella account) sopra il
+// personaggio: un account può possedere più personaggi, con switch rapido
+// senza re-inserire le credenziali (vedi api_auth.php?op=switch). I ruoli
+// staff (tabella privilegi) restano tecnicamente indicizzati per nome come
+// prima — invece di riscrivere tutte le query sparse nel codice che li
+// leggono, le scritture (gestione_nomine.inc.php, api_admin.php) propagano
+// lo stesso set di privilegi a tutti i personaggi dello stesso account via
+// syncPrivilegiAccount(), così il ruolo è di fatto "dell'account" per chi lo
+// usa, con un impatto sul codice molto più piccolo che spostare la chiave
+// della tabella.
+
+function getAccountId(string $nome): ?int {
+    $row = gdrcd_query("SELECT id_account FROM personaggio WHERE nome = '" . gdrcd_filter('in', $nome) . "' LIMIT 1");
+    return ($row && $row['id_account'] !== null) ? (int)$row['id_account'] : null;
+}
+
+/**
+ * Elenco dei personaggi che condividono lo stesso account di $nome (ordinati
+ * per ultimo accesso). Vuoto se $nome non ha un account oppure ne è l'unico
+ * personaggio (a meno di $includiSe).
+ */
+function getPersonaggiAccount(string $nome, bool $includiSe = false): array {
+    $id_account = getAccountId($nome);
+    if ($id_account === null) return [];
+
+    $nomeFiltrato = gdrcd_filter('in', $nome);
+    $escludi = $includiSe ? '' : " AND nome != '$nomeFiltrato'";
+    $res = gdrcd_query("SELECT nome, url_img_chat, permessi FROM personaggio WHERE id_account = $id_account $escludi ORDER BY ora_entrata DESC", 'result');
+    $elenco = [];
+    while ($row = gdrcd_query($res, 'fetch')) {
+        $elenco[] = $row;
+    }
+    gdrcd_query($res, 'free');
+    return $elenco;
+}
+
+/** True se almeno un personaggio dell'account di $nome ha privilegi.admin = 1. */
+function accountHaAdmin(string $nome): bool {
+    $id_account = getAccountId($nome);
+    if ($id_account === null) return false;
+    $row = gdrcd_query("SELECT 1 FROM personaggio p JOIN privilegi pr ON pr.nome = p.nome WHERE p.id_account = $id_account AND pr.admin = 1 LIMIT 1");
+    return !empty($row);
+}
+
+/**
+ * Propaga i privilegi appena scritti per $nome a tutti gli altri personaggi
+ * dello stesso account, così un ruolo assegnato a un personaggio vale per
+ * l'intero account. Se $nome non ha (più) alcun privilegio — riga cancellata
+ * da gestione_nomine.inc.php — rimuove la riga anche dai fratelli, invece di
+ * lasciarli con un ruolo residuo. Va chiamata dopo ogni scrittura su
+ * privilegi fatta a partire da un'azione dell'utente/staff.
+ */
+function syncPrivilegiAccount(string $nome): void {
+    $fratelli = getPersonaggiAccount($nome);
+    if (empty($fratelli)) return;
+
+    $nomeFiltrato = gdrcd_filter('in', $nome);
+    $sorgente = gdrcd_query("SELECT * FROM privilegi WHERE nome = '$nomeFiltrato' LIMIT 1");
+    $valori   = $sorgente ? array_diff_key($sorgente, ['nome' => true]) : null;
+
+    foreach ($fratelli as $fratello) {
+        $nomeFratello = gdrcd_filter('in', $fratello['nome']);
+
+        if ($valori === null) {
+            gdrcd_query("DELETE FROM privilegi WHERE nome = '$nomeFratello'");
+            continue;
+        }
+
+        $assegnazioni = [];
+        foreach ($valori as $colonna => $valore) {
+            $assegnazioni[] = "$colonna = " . ($valore === null ? 'NULL' : "'" . gdrcd_filter('in', (string)$valore) . "'");
+        }
+
+        $esiste = gdrcd_query("SELECT 1 FROM privilegi WHERE nome = '$nomeFratello' LIMIT 1");
+        if ($esiste) {
+            gdrcd_query("UPDATE privilegi SET " . implode(', ', $assegnazioni) . " WHERE nome = '$nomeFratello'");
+        } else {
+            $valoriSql = implode(', ', array_map(fn($v) => $v === null ? 'NULL' : "'" . gdrcd_filter('in', (string)$v) . "'", $valori));
+            gdrcd_query("INSERT INTO privilegi (nome, " . implode(', ', array_keys($valori)) . ") VALUES ('$nomeFratello', $valoriSql)");
+        }
+    }
+}
+
+/**
+ * Popola $_SESSION per $nome dopo che l'identità è già stata verificata (la
+ * password per il login in api_auth.php?op=login, l'appartenenza allo stesso
+ * account per api_auth.php?op=switch) — centralizza il blocco che prima
+ * viveva solo dentro il login, ora condiviso anche dallo switch personaggio.
+ *
+ * @return array{success: bool, message?: string, redirect?: string}
+ */
+function loginCharacterSession(string $nome): array {
+    global $PARAMETERS;
+
+    $nomeFiltrato = gdrcd_filter('in', $nome);
+    $record = gdrcd_query("SELECT
+            personaggio.id_account, personaggio.id_gilda, personaggio.ctnews_letto,
+            personaggio.nome, personaggio.cognome, personaggio.permessi, personaggio.esilio,
+            personaggio.sesso, personaggio.ultima_mappa, personaggio.ultimo_luogo,
+            personaggio.id_razza, personaggio.id_mestiere, personaggio.id_ruolo_mestiere,
+            personaggio.ultimo_messaggio, personaggio.blocca_media, personaggio.ora_uscita,
+            personaggio.suono_dm, personaggio.suono_chat, personaggio.suono_scheda,
+            razza.sing_m, razza.sing_f, razza.icon AS url_img_razza,
+            privilegi.admin, privilegi.moderatore, privilegi.master,
+            privilegi.guida, privilegi.capomestiere, privilegi.capogilda, privilegi.grafico
+        FROM personaggio
+        LEFT JOIN razza     ON personaggio.id_razza = razza.id_razza
+        LEFT JOIN privilegi ON personaggio.nome = privilegi.nome
+        WHERE personaggio.nome = '$nomeFiltrato' LIMIT 1");
+
+    if (empty($record)) {
+        return ['success' => false, 'message' => 'Personaggio non trovato.'];
+    }
+
+    if (isPgCancellato($record['permessi'])) {
+        return ['success' => false, 'message' => 'Personaggio non disponibile.'];
+    }
+
+    if (!empty($record['esilio']) && strtotime($record['esilio']) > time()) {
+        return ['success' => false, 'message' => 'Il tuo personaggio è attualmente in esilio.'];
+    }
+
+    $_SESSION['magic']               = ($record['id_mestiere'] == 3 ? 1 : 0);
+    $_SESSION['custode']             = ($record['id_gilda'] == 4 ? 1 : 0);
+    $_SESSION['login']               = $record['nome'];
+    $_SESSION['id_account']          = (int)$record['id_account'];
+    $_SESSION['cognome']             = $record['cognome'];
+    $_SESSION['permessi']            = $record['permessi'];
+    $_SESSION['sesso']               = $record['sesso'];
+    $_SESSION['admin']               = $record['admin'];
+    $_SESSION['capogilda']           = $record['capogilda'];
+    $_SESSION['capomestiere']        = $record['capomestiere'];
+    $_SESSION['master']              = $record['master'];
+    $_SESSION['moderatore']          = $record['moderatore'];
+    $_SESSION['guida']               = $record['guida'];
+    $_SESSION['grafico']             = $record['grafico'];
+    $_SESSION['ctnews_letto']        = $record['ctnews_letto'];
+    $_SESSION['user']                = 1;
+    $_SESSION['blocca_media']        = $record['blocca_media'];
+    $_SESSION['suono_dm']            = (int)($record['suono_dm']     ?? 1);
+    $_SESSION['suono_chat']          = (int)($record['suono_chat']   ?? 1);
+    $_SESSION['suono_scheda']        = (int)($record['suono_scheda'] ?? 1);
+    $_SESSION['ultima_uscita']       = $record['ora_uscita'];
+    $_SESSION['razza']               = ($record['sesso'] == 'f') ? $record['sing_f'] : $record['sing_m'];
+    $_SESSION['mestiere']            = $record['id_mestiere'];
+    $_SESSION['img_razza']           = $record['url_img_razza'];
+    $_SESSION['id_razza']            = $record['id_razza'];
+    $_SESSION['mappa']               = (empty($record['ultima_mappa'])) ? 1 : $record['ultima_mappa'];
+    $_SESSION['luogo']               = (empty($record['ultimo_luogo'])) ? -1 : $record['ultimo_luogo'];
+    $_SESSION['tag']                 = '';
+    $_SESSION['last_message']        = 0;
+    $_SESSION['last_istant_message'] = $record['ultimo_messaggio'];
+
+    $_SESSION['gilda']     = '';
+    $_SESSION['img_gilda'] = '';
+    $res = gdrcd_query("SELECT ruolo.gilda, ruolo.immagine
+        FROM ruolo JOIN clgpersonaggioruolo ON clgpersonaggioruolo.id_ruolo = ruolo.id_ruolo
+        WHERE clgpersonaggioruolo.personaggio = '$nomeFiltrato'", 'result');
+    while ($row = gdrcd_query($res, 'fetch')) {
+        $_SESSION['gilda']     .= ',*' . $row['gilda'] . '*';
+        $_SESSION['img_gilda'] .= $row['immagine'] . ',';
+    }
+    gdrcd_query($res, 'free');
+
+    $remote_addr = $_SERVER['REMOTE_ADDR'];
+    if ($PARAMETERS['mode']['log_back_location'] == 'OFF') {
+        $_SESSION['luogo'] = '-1';
+        gdrcd_query("UPDATE personaggio SET ora_entrata = NOW(), ultimo_luogo='-1', ultimo_refresh = NOW(), last_ip = '$remote_addr', is_invisible = 0 WHERE nome = '$nomeFiltrato'");
+        notifySocketServer('users:update', 'loc:-1');
+    } else {
+        gdrcd_query("UPDATE personaggio SET ora_entrata = NOW(), ultimo_refresh = NOW(), last_ip = '$remote_addr', is_invisible = 0 WHERE nome = '$nomeFiltrato'");
+        notifySocketServer('users:update', 'loc:' . (int)$_SESSION['luogo']);
+    }
+    notifySocketServer('presenti:update', 'global');
+
+    $redirect = ($PARAMETERS['mode']['log_back_location'] == 'OFF')
+        ? 'main.php?page=mappaclick&map_id=' . (int)$_SESSION['mappa']
+        : 'main.php?dir=' . (int)$_SESSION['luogo'];
+
+    return ['success' => true, 'redirect' => $redirect];
+}
+/************* FINE ACCOUNT MULTI-PERSONAGGIO *********************/
 ?>
