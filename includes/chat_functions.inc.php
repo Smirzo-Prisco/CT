@@ -328,6 +328,25 @@ function chatInsertMessage($location, $sender, $target = null, $msg, $m_type, $s
     if ($sussurro !== null) gdrcd_query("INSERT INTO chat (stanza, mittente, destinatario, ora, tipo, testo, id_role) VALUES ('$location', 'System', '$sender', NOW(), 'Q', '".gdrcd_filter('in', $sussurro)."', $id_role)");
 
     notifySocketServer('chat:update', 'chat:' . (int)$location);
+
+    // Notifica via socket (room 'account:X', vedi notifyAccountUpdate) i
+    // fratelli di ogni ALTRO partecipante attivo alla giocata: Hud.jsx
+    // ricalcola subito il pallino "cambia personaggio" invece di aspettare
+    // il prossimo giro di polling. Solo P/M/C: sono gli unici tipi che il
+    // gioco considera "azione di turno" (vedi checkTurnEnd sopra e
+    // getPersonaggioHaGiocataInAttesa in custom_functions.inc.php) — per
+    // gli altri tipi (parlato libero 'A', sussurri, System) non c'e' nulla
+    // di "in attesa" da segnalare.
+    if ($id_role > 0 && in_array($m_type, ['P', 'M', 'C'], true)) {
+        $sender_f = gdrcd_filter('in', $sender);
+        $altriPartecipanti = gdrcd_query("SELECT pg_name FROM role_session_players
+            WHERE id_role = $id_role AND pg_name != '$sender_f' AND `end` IS NULL AND png = 0", 'result');
+        while ($row = gdrcd_query($altriPartecipanti, 'fetch')) {
+            notifyAccountUpdate($row['pg_name']);
+        }
+        gdrcd_query($altriPartecipanti, 'free');
+    }
+
     return true;
 }
 /***************    FINE    Inserimento messaggio in chat *********************/

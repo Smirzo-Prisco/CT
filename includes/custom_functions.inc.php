@@ -174,6 +174,10 @@ function send_sms($from, $to, $title, $text, $ongame = 0, $notifyNewDm = false) 
     }
 
     notifySocketServer('dm:update', 'dm:' . $to);
+    // In piu' della room 'dm:$to' sopra (che raggiunge $to solo se $to e'
+    // ATTIVO in questo momento): se $to ha un fratello attivo sullo stesso
+    // account, questo lo avvisa comunque per il pallino "cambia personaggio".
+    notifyAccountUpdate($to_safe);
 
     if ($notifyNewDm) {
         queueNewDmEmailNotification($to_safe, $sms_id);
@@ -1493,6 +1497,20 @@ function gdrcd_affilia_razza_base(string $nome, int $id_gilda): bool {
 function getAccountId(string $nome): ?int {
     $row = gdrcd_query("SELECT id_account FROM personaggio WHERE nome = '" . gdrcd_filter('in', $nome) . "' LIMIT 1");
     return ($row && $row['id_account'] !== null) ? (int)$row['id_account'] : null;
+}
+
+/**
+ * Notifica in tempo reale la room socket dell'account di $nome (vedi
+ * nodeserver/server.js, join `account:X` in connessione) — usata per far
+ * ricalcolare subito ad Hud.jsx il pallino "cambia personaggio" quando
+ * succede qualcosa a un fratello non attivo (nuovo DM, azione in una sua
+ * giocata), invece di aspettare il prossimo giro di polling. $nome e' il
+ * personaggio INTERESSATO dall'evento (destinatario del DM, partecipante
+ * alla giocata), non chi lo genera.
+ */
+function notifyAccountUpdate(string $nome): void {
+    $id_account = getAccountId($nome);
+    if ($id_account !== null) notifySocketServer('account:update', 'account:' . $id_account);
 }
 
 /**

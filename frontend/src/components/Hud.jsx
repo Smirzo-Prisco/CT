@@ -251,24 +251,29 @@ export default function Hud({ isStaff }) {
             .catch(() => {})
     }, [])
 
-    // 'dm:update' e 'role:update' (join/lascia/chiusura giocata) danno un
-    // aggiornamento immediato quando capitano, ma il caso principale —
-    // qualcuno invia un'azione (tipo P/M/C) nella giocata di un fratello —
-    // NON emette nessun socket globale: chatInsertMessage() notifica solo
-    // 'chat:update' sul canale della singola stanza, a cui l'HUD (sempre
-    // montato, nessuna stanza specifica) non e' mai iscritto. Un polling
-    // ogni 45s copre questo caso senza dover sottoscrivere ogni stanza di
-    // ogni giocata aperta dei fratelli, che cambierebbe ad ogni switch.
+    // 'account:update' (vedi notifyAccountUpdate in custom_functions.inc.php
+    // e la room 'account:X' joinata in nodeserver/server.js) arriva quasi
+    // subito quando un fratello riceve un DM o una risposta in una sua
+    // giocata aperta — il socket e' uno solo per browser, legato
+    // all'account (non al personaggio attivo), quindi raggiunge questo
+    // client anche per eventi che riguardano un fratello non loggato ora.
+    // 'dm:update'/'role:update' restano come ulteriore trigger immediato
+    // per i casi che riguardano il personaggio attivo stesso. Il polling a
+    // 5 minuti resta solo come rete di sicurezza (riconnessioni perse,
+    // sessioni aperte prima di questa feature con id_account non ancora
+    // valorizzato — vedi header.inc.php).
     useEffect(() => {
         fetchCharacters()
         const sock = window.ctSocket
         if (sock) {
+            sock.on('account:update', fetchCharacters)
             sock.on('dm:update', fetchCharacters)
             sock.on('role:update', fetchCharacters)
         }
-        const interval = setInterval(fetchCharacters, 45_000)
+        const interval = setInterval(fetchCharacters, 5 * 60_000)
         return () => {
             if (sock) {
+                sock.off('account:update', fetchCharacters)
                 sock.off('dm:update', fetchCharacters)
                 sock.off('role:update', fetchCharacters)
             }

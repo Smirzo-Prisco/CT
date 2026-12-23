@@ -45,7 +45,7 @@ const io = new Server(httpServer, {
 });
 
 io.on('connection', socket => {
-    const { login, luogo } = socket.handshake.auth;
+    const { login, luogo, id_account } = socket.handshake.auth;
     let currentLuogo = parseInt(luogo, 10);
 
     if (!login) {
@@ -59,6 +59,16 @@ io.on('connection', socket => {
     socket.join(`loc:${currentLuogo}`);
     socket.join(`dm:${login}`);
     socket.join(`chatoff:${login}`);
+
+    // Room per account (non per personaggio): un browser e' connesso con UN
+    // SOLO socket alla volta, legato al personaggio attivo — senza questa
+    // room un evento su un fratello dell'account (es. una risposta in una
+    // sua giocata aperta, vedi Hud.jsx) non raggiungerebbe mai questo
+    // socket, che non e' mai stato "quel" personaggio. id_account manca
+    // (0) per le sessioni aperte prima di questa feature: restano sul
+    // vecchio comportamento a polling finche' non rifanno login/switch.
+    const idAccount = parseInt(id_account, 10);
+    if (!isNaN(idAccount) && idAccount > 0) socket.join(`account:${idAccount}`);
 
     // Room globale: tutti i client la joinano per ricevere eventi
     // che riguardano l'intero gioco (login/logout di chiunque).

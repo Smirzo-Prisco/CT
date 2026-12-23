@@ -168,6 +168,12 @@ if(($PARAMETERS['mode']['user_bbcode'] == 'ON' && $PARAMETERS['settings']['user_
         <script>
         window.CT_USER = {
             login:        <?=json_encode($_SESSION['login'])?>,
+            // Il socket joina anche la room 'account:X' (vedi nodeserver/server.js),
+            // cosi' le notifiche che riguardano un fratello non attivo (es. una
+            // risposta in una sua giocata aperta, vedi Hud.jsx) raggiungono comunque
+            // questo browser, che e' connesso con UN SOLO socket per account, non uno
+            // per personaggio.
+            id_account:   <?=(int)($_SESSION['id_account'] ?? 0)?>,
             luogo:        <?=(int)($_SESSION['luogo'] ?? 0)?>,
             mappa:        <?=(int)($_SESSION['mappa'] ?? 0)?>,
             url_img_chat: <?=json_encode($pg_avatar)?>,
