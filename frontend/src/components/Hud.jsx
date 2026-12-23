@@ -484,7 +484,13 @@ export default function Hud({ isStaff }) {
                 )}
 
                 <HudArcSheet isMobile={isNarrow} isOpen={leftOpen} onClose={() => setLeftOpen(false)}>
-                    <div className="ct-hud__arc">
+                    {/* --icon-count: numero di icone effettivamente renderizzate
+                        qui sotto, letto dalla griglia mobile in _hud.scss per
+                        scegliere colonne/dimensioni in base alla quantita'
+                        invece di un conteggio fisso — cosi' la scheda resta
+                        sempre su una riga sola anche quando un'icona
+                        condizionale compare/sparisce (vedi anello destro). */}
+                    <div className="ct-hud__arc" style={{ '--icon-count': 4 }}>
                         <a className="ct-hud__icon" style={arcIcon(0, 87)} data-tour="hud-forum"
                             href="main.php?page=forum" title="Forum" onClick={closeMobileMenus}>
                             <i key={forumPulse} className="fa-solid fa-list-ul ct-hud__icon-shake" />
@@ -522,7 +528,11 @@ export default function Hud({ isStaff }) {
                 </button>
 
                 <HudArcSheet isMobile={isNarrow} isOpen={rightOpen} onClose={() => setRightOpen(false)}>
-                    <div className="ct-hud__arc">
+                    {/* 3 fisse (calendario/giocate/messaggi) + "la mia scheda"
+                        e "cambia personaggio" solo se effettivamente presenti
+                        (vedi condizioni sulle singole icone sotto) — vedi
+                        commento su --icon-count nell'anello sinistro sopra. */}
+                    <div className="ct-hud__arc" style={{ '--icon-count': 3 + (isNarrow ? 1 : 0) + (isNarrow && characters.length > 1 ? 1 : 0) }}>
                         {/* "La mia scheda" solo su schermi stretti: su desktop/
                             tablet il tap sul cerchio stesso ci porta gia'
                             direttamente (goToOwnScheda), ma sulla scheda a
@@ -659,7 +669,10 @@ export default function Hud({ isStaff }) {
                     comparsa dal basso, tocca per chiuderla. */}
                 <div className="ct-hud__sheet-backdrop" onClick={() => setCenterOpen(false)} />
 
-                <div className="ct-hud__center-arc">
+                {/* 4 fisse (manuali/uffici/assistente/esci) + "gestione" solo
+                    per lo staff — vedi commento su --icon-count nell'anello
+                    sinistro sopra. */}
+                <div className="ct-hud__center-arc" style={{ '--icon-count': 4 + (isStaff ? 1 : 0) }}>
                     <a className="ct-hud__icon" style={arcIcon(-60, 0)} data-tour="hud-manuali"
                         href="main.php?page=servizi_gilde" title="Manuali" onClick={closeMobileMenus}>
                         <i className="fa-solid fa-book" />

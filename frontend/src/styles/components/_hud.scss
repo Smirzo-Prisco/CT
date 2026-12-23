@@ -1279,8 +1279,15 @@ a.ct-hud__char-badge {
     .ct-hud__center-arc { display: none; }
     .ct-hud__center.is-open .ct-hud__center-arc {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-        gap: 12px;
+        // Colonne = numero esatto di icone presenti (--icon-count, impostata
+        // in Hud.jsx), non piu' un minimo fisso (72px) con auto-fit: quello
+        // mandava a capo l'icona in eccesso ogni volta che una condizionale
+        // (es. "Gestione", solo staff) faceva salire il conteggio da 4 a 5 —
+        // auto-fit tiene quante colonne da 72px ci stanno, non quante icone
+        // ci sono. Con repeat(N, 1fr) la riga resta sempre una sola, a
+        // scapito della larghezza di ciascuna colonna quando N cresce.
+        grid-template-columns: repeat(var(--icon-count, 4), minmax(0, 1fr));
+        gap: max(6px, calc(12px - (var(--icon-count, 4) - 4) * 2px));
         position: fixed;
         bottom: 0; top: auto; left: 0; right: 0;
         transform: none;
@@ -1311,8 +1318,12 @@ a.ct-hud__char-badge {
     }
     .ct-hud__arc {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-        gap: 12px;
+        // Stesso motivo di .ct-hud__center-arc qui sopra: colonne = numero
+        // esatto di icone (--icon-count), cosi' l'anello destro resta su una
+        // riga sola anche quando "Cambia personaggio" (solo se l'account ha
+        // piu' di un personaggio) fa salire il conteggio da 4 a 5.
+        grid-template-columns: repeat(var(--icon-count, 4), minmax(0, 1fr));
+        gap: max(6px, calc(12px - (var(--icon-count, 4) - 4) * 2px));
         position: fixed;
         bottom: 0; top: auto; left: 0; right: 0;
         // width/height:173px nella base (vedi sopra) altrimenti "vincono" su
@@ -1356,14 +1367,19 @@ a.ct-hud__char-badge {
         top: 0; left: 0;
         width: auto; height: auto;
         margin: 0;
-        padding: 14px 4px 10px;
+        // Scala in giu' insieme a --icon-count (ereditata dal genitore
+        // .ct-hud__arc/.ct-hud__center-arc, vedi sopra): a 4 icone (il
+        // caso base) i valori restano identici a prima, oltre le 4
+        // restringe padding/font cosi' ciascuna colonna — piu' stretta per
+        // via di repeat(N, 1fr) — non ritaglia icona+etichetta.
+        padding: max(8px, calc(14px - (var(--icon-count, 4) - 4) * 3px)) 4px max(6px, calc(10px - (var(--icon-count, 4) - 4) * 2px));
         border-radius: 14px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        font-size: 20px;
+        font-size: max(14px, calc(20px - (var(--icon-count, 4) - 4) * 2px));
         letter-spacing: normal;
 
         &, &:hover, &:active, &:focus, &:focus-visible {
@@ -1372,7 +1388,7 @@ a.ct-hud__char-badge {
 
         &::after {
             content: attr(title);
-            font-size: 10px;
+            font-size: max(8px, calc(10px - (var(--icon-count, 4) - 4) * 1px));
             font-weight: 600;
             line-height: 1.15;
             text-align: center;
